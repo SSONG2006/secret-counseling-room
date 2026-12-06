@@ -1,0 +1,2171 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>우리 방 비밀 고민 상담소</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#f5f3ff',
+              100: '#ede9fe',
+              200: '#ddd6fe',
+              500: '#8b5cf6',
+              600: '#7c3aed',
+              700: '#6d28d9',
+              900: '#4c1d95',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-color: #f4f4f6;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up {
+      animation: fadeSlideUp 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="font-sans text-stone-800 antialiased flex justify-center h-dvh overflow-hidden">
+
+  <!-- 모바일 앱 컨테이너 (h-dvh 적용) -->
+  <div id="app-shell" class="w-full max-w-[430px] bg-stone-50 h-dvh shadow-2xl relative flex flex-col overflow-hidden border-x border-stone-200/80">
+
+    <!-- 글로벌 토스트 & 실시간 메시지 인앱 알림 -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-[390px] pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- ==========================================
+         1. 초기 입장 화면 (멤버 입장 / 방장 새 방 개설)
+    =========================================== -->
+    <section id="gate-screen" class="flex-1 flex flex-col justify-between p-6 bg-gradient-to-b from-brand-50/90 via-white to-stone-50 overflow-y-auto pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <div class="mt-2">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-100/80 text-brand-700 text-xs font-semibold mb-3">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+          <span>단톡방 전용 실시간 익명 매칭 툴</span>
+        </div>
+
+        <h1 id="gate-room-title" class="text-2xl font-extrabold text-stone-900 tracking-tight leading-snug break-keep">
+          우리 방 비밀 고민 상담소
+        </h1>
+        <p id="gate-room-subtitle" class="text-sm text-stone-500 mt-1.5 leading-relaxed">
+          발급된 6자리 보안코드로 입장하거나,<br/>
+          방장이라면 새 상담소를 개설해 코드를 공유하세요.
+        </p>
+
+        <!-- 모드 전환 탭 (멤버 입장 vs 방장 새 방 개설) -->
+        <div class="grid grid-cols-2 p-1 bg-stone-100 rounded-2xl mt-4 border border-stone-200/80">
+          <button type="button" id="gate-mode-join" onclick="switchGateMode('join')"
+            class="py-2.5 rounded-xl text-xs font-bold bg-white text-brand-700 shadow-2xs transition">
+            멤버 입장 (코드 입력)
+          </button>
+          <button type="button" id="gate-mode-create" onclick="switchGateMode('create')"
+            class="py-2.5 rounded-xl text-xs font-bold text-stone-500 hover:text-stone-700 transition">
+            방장 새 방 개설
+          </button>
+        </div>
+
+        <!-- [모드 A] 일반 멤버 입장 폼 -->
+        <div id="join-form-box" class="mt-4 space-y-3.5 bg-white p-5 rounded-2xl shadow-sm border border-stone-200/80">
+          <div>
+            <label class="block text-xs font-bold text-stone-600 mb-1.5">6자리 보안코드</label>
+            <input id="room-code" type="text" maxlength="6" placeholder="방장에게 받은 6자리 코드"
+              oninput="onRoomCodeInput()"
+              class="w-full px-4 py-3 rounded-xl bg-stone-50 border border-stone-200 text-sm font-extrabold tracking-widest uppercase text-stone-900 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition" />
+            <p id="code-status-hint" class="text-[11px] text-stone-400 mt-1">
+              방장이 공유한 6자리 코드를 입력하면 방 이름이 확인됩니다.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-5 gap-2.5">
+            <div class="col-span-3">
+              <label class="block text-xs font-bold text-stone-600 mb-1.5">본방 닉네임</label>
+              <input id="join-nickname" type="text" maxlength="14" placeholder="예: 김민수"
+                class="w-full px-3.5 py-3 rounded-xl bg-stone-50 border border-stone-200 text-sm font-medium text-stone-900 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition" />
+            </div>
+            <div class="col-span-2">
+              <label class="block text-xs font-bold text-stone-600 mb-1.5">개인 PIN 4자리</label>
+              <input id="join-pin" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="숫자 4자리"
+                oninput="this.value = this.value.replace(/[^0-9]/g, '')"
+                class="w-full px-3.5 py-3 rounded-xl bg-stone-50 border border-stone-200 text-sm font-extrabold tracking-widest text-center text-stone-900 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition" />
+            </div>
+          </div>
+          <p class="text-[11px] text-stone-400 leading-relaxed">
+            * 개인 PIN 4자리는 닉네임 사칭을 막고, 재접속 시 기존 내 대화방과 권한을 복구하는 데 사용됩니다.
+          </p>
+
+          <button type="button" id="btn-join-enter" onclick="handleJoinEnter()"
+            class="w-full py-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-bold text-sm shadow-md shadow-brand-500/20 transition flex items-center justify-center gap-2">
+            <span>비밀 상담소 입장하기</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- [모드 B] 방장(대표) 새 방 개설 폼 -->
+        <div id="create-form-box" class="hidden mt-4 space-y-3.5 bg-white p-5 rounded-2xl shadow-sm border border-brand-200">
+          <div class="p-3 rounded-xl bg-brand-50/80 border border-brand-100 text-[11px] text-brand-900 leading-relaxed">
+            방장이 방 제목·닉네임·PIN으로 개설하면 <strong>중복되지 않는 6자리 보안코드</strong>가 자동 발급되며, 방 종료 시 모든 기록이 영구 삭제됩니다.
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-stone-700 mb-1.5">본방 이름 설정 (개설 후 수정 불가)</label>
+            <input id="create-room-name" type="text" maxlength="24" placeholder="예: 2026 경영학회 12기 단톡방"
+              class="w-full px-4 py-3 rounded-xl bg-stone-50 border border-stone-200 text-sm font-bold text-stone-900 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition" />
+          </div>
+
+          <div class="grid grid-cols-5 gap-2.5">
+            <div class="col-span-3">
+              <label class="block text-xs font-bold text-stone-600 mb-1.5">방장 본방 닉네임</label>
+              <input id="create-nickname" type="text" maxlength="14" placeholder="방장 닉네임"
+                class="w-full px-3.5 py-3 rounded-xl bg-stone-50 border border-stone-200 text-sm font-medium text-stone-900 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition" />
+            </div>
+            <div class="col-span-2">
+              <label class="block text-xs font-bold text-stone-600 mb-1.5">방장 PIN 4자리</label>
+              <input id="create-pin" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="숫자 4자리"
+                oninput="this.value = this.value.replace(/[^0-9]/g, '')"
+                class="w-full px-3.5 py-3 rounded-xl bg-stone-50 border border-stone-200 text-sm font-extrabold tracking-widest text-center text-stone-900 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition" />
+            </div>
+          </div>
+
+          <button type="button" id="btn-create-room" onclick="handleCreateRoom()"
+            class="w-full py-3.5 rounded-xl bg-stone-900 hover:bg-stone-800 active:scale-[0.99] text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2">
+            <i data-lucide="key-round" class="w-4 h-4 text-brand-300"></i>
+            <span>방 개설하고 6자리 보안코드 받기</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="pt-4 pb-1 text-center">
+        <div class="inline-flex items-center gap-1.5 text-xs text-stone-400">
+          <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+          <span>방장조차 작성자를 열람할 수 없는 100% 블라인드 구조</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         2. 메인 허브 화면 (3대 핵심 메뉴)
+    =========================================== -->
+    <section id="main-screen" class="hidden flex-1 flex flex-col h-full overflow-hidden">
+      <!-- 상단 헤더 (방 이름 + 6자리 보안코드 + 초대장 복사) -->
+      <header class="bg-white/95 backdrop-blur-md border-b border-stone-200/80 px-3.5 py-2.5 flex items-center justify-between sticky top-0 z-20 gap-2">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-1.5 mb-0.5 flex-wrap">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+            <button type="button" onclick="copyRoomCode()" title="클릭하여 6자리 보안코드 복사"
+              class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-brand-50 hover:bg-brand-100 border border-brand-200/80 text-[11px] font-extrabold text-brand-700 tracking-wider transition">
+              <span id="header-room-code" class="font-mono text-xs text-brand-900">------</span>
+              <i data-lucide="copy" class="w-2.5 h-2.5 text-brand-600"></i>
+            </button>
+            <button type="button" onclick="copyInviteMessage()" title="단톡방 공유용 초대장 문구 복사"
+              class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-stone-100 hover:bg-stone-200/80 text-[10px] font-bold text-stone-700 transition">
+              <i data-lucide="share-2" class="w-2.5 h-2.5 text-brand-600"></i>
+              <span>초대장 복사</span>
+            </button>
+            <span id="header-creator-badge" class="hidden px-1.5 py-0.5 rounded bg-stone-900 text-white text-[10px] font-bold shrink-0">방장</span>
+          </div>
+          <h2 id="header-room-name" class="text-sm font-extrabold text-stone-900 truncate">우리 방 비밀 고민 상담소</h2>
+        </div>
+
+        <!-- 우측 컨트롤: 1:1 비밀 채팅함(총 6개 슬롯) 및 나가기 버튼 -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="openChatListModal()"
+            class="relative px-2.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200/80 text-stone-700 transition flex items-center gap-1.5"
+            aria-label="내 1:1 비밀 채팅함">
+            <i data-lucide="message-circle" class="w-4 h-4 text-brand-600"></i>
+            <span id="header-chat-count" class="text-xs font-bold text-stone-700">0/6</span>
+            <span id="chat-badge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center ring-2 ring-white">1</span>
+          </button>
+          <button type="button" onclick="leaveCurrentSession()" title="초기 화면으로 나가기 (방은 유지됨)"
+            class="p-2 rounded-xl bg-stone-100 hover:bg-stone-200/80 text-stone-500 transition flex items-center justify-center"
+            aria-label="초기 화면으로 나가기">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- 메인 콘텐츠 영역 -->
+      <main class="flex-1 overflow-y-auto no-scrollbar pb-24">
+
+        <!-- [탭 1] 익명으로 고민 올리기 -->
+        <div id="tab-write" class="hidden p-4 space-y-4 animate-fade-up">
+          <div class="bg-white rounded-2xl p-5 shadow-2xs border border-stone-200/80">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-xs font-bold text-brand-600 bg-brand-50 px-2.5 py-1 rounded-lg">새 익명 고민 작성</span>
+              <span id="char-count" class="text-xs text-stone-400 font-medium">0 / 350자</span>
+            </div>
+
+            <textarea id="concern-input" rows="5" maxlength="350"
+              oninput="updateCharCount()"
+              placeholder="우리 방 멤버들에게 털어놓고 싶은 고민을 적어보세요.&#10;(예: 요즘 진로 방향이 맞는지 너무 불안해요, 팀플이나 인간관계에서 말 못 할 고민이 있어요...)"
+              class="w-full p-3.5 rounded-xl bg-stone-50 border border-stone-200 text-sm text-stone-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white resize-none transition"></textarea>
+
+            <!-- 정체 공개 선택 허용 토글 및 대기 시간 선택 (12h / 24h / 48h) -->
+            <div class="mt-4 p-3.5 rounded-xl bg-stone-50 border border-stone-200/70 space-y-3">
+              <div class="flex items-center justify-between gap-3">
+                <div>
+                  <p class="text-xs font-bold text-stone-800">대화 종료 후 정체 공개 선택 허용</p>
+                  <p class="text-[11px] text-stone-500 mt-0.5">켜두면 설정한 시간 경과 시 양측 동의하에 본방 닉네임을 공개합니다.</p>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                  <input id="allow-reveal-toggle" type="checkbox" checked onchange="toggleDurationSelector()" class="sr-only peer" />
+                  <div class="w-11 h-6 bg-stone-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-stone-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-600"></div>
+                </label>
+              </div>
+
+              <!-- 12시간 / 24시간 / 48시간 선택 버튼 -->
+              <div id="reveal-duration-box" class="pt-2.5 border-t border-stone-200/80">
+                <p class="text-[11px] font-bold text-stone-600 mb-2">정체 공개 가능까지 대기 시간</p>
+                <div class="grid grid-cols-3 gap-2">
+                  <button type="button" onclick="selectRevealHours(12)" id="btn-hours-12"
+                    class="hours-btn py-2 rounded-xl border border-stone-200 bg-white text-stone-600 text-xs font-bold transition">
+                    12시간
+                  </button>
+                  <button type="button" onclick="selectRevealHours(24)" id="btn-hours-24"
+                    class="hours-btn py-2 rounded-xl border border-stone-200 bg-white text-stone-600 text-xs font-bold transition">
+                    24시간
+                  </button>
+                  <button type="button" onclick="selectRevealHours(48)" id="btn-hours-48"
+                    class="hours-btn py-2 rounded-xl border-2 border-brand-600 bg-brand-50 text-brand-700 text-xs font-extrabold transition">
+                    48시간
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <button onclick="submitConcern()"
+              class="mt-4 w-full py-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-bold text-sm shadow-md shadow-brand-500/20 transition flex items-center justify-center gap-2">
+              <i data-lucide="send" class="w-4 h-4"></i>
+              <span>익명으로 고민 올리기</span>
+            </button>
+          </div>
+
+          <div class="bg-amber-50/80 border border-amber-200/70 rounded-2xl p-4 flex gap-3">
+            <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+            <p class="text-xs text-amber-900/80 leading-relaxed">
+              작성자의 본방 닉네임은 철저히 익명 보호되며, 방장을 포함한 그 누구도 피드에서 작성자를 확인할 수 없습니다.
+            </p>
+          </div>
+        </div>
+
+        <!-- [탭 2] 올라온 고민 확인하기 (기본 활성 탭) -->
+        <div id="tab-feed" class="p-4 space-y-3.5 animate-fade-up">
+          <!-- 상단 요약 배너 -->
+          <div class="bg-gradient-to-r from-brand-600 to-indigo-600 rounded-2xl p-4 text-white shadow-sm flex items-center justify-between gap-2">
+            <div>
+              <p class="text-[11px] text-brand-100 font-medium">우리 방 멤버들의 속마음</p>
+              <p class="text-sm font-bold mt-0.5">따뜻한 공감이나 1:1 대화를 건네보세요</p>
+            </div>
+            <button onclick="openChatListModal()" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-semibold backdrop-blur-xs transition shrink-0">
+              내 대화 <span id="feed-chat-count">0/6</span>
+            </button>
+          </div>
+
+          <!-- 고민 피드 리스트 컨테이너 -->
+          <div id="concerns-list" class="space-y-3"></div>
+        </div>
+
+        <!-- [탭 3] 툴 참여 인원 확인하기 -->
+        <div id="tab-members" class="hidden p-4 space-y-4 animate-fade-up">
+          <div class="bg-white rounded-2xl p-5 shadow-2xs border border-stone-200/80">
+            <div class="flex items-center justify-between mb-1">
+              <h3 class="text-sm font-extrabold text-stone-900">현재 툴 참여 인원</h3>
+              <span id="member-total-count" class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">0명</span>
+            </div>
+            <p class="text-xs text-stone-500 leading-relaxed mb-4">
+              아래 본방 멤버들만 이 공간에 접속해 있습니다.<br/>
+              설정된 대화 시간 후 정체 공개에 동의하면 이 중 한 명과 연결됩니다.
+            </p>
+
+            <!-- 멤버 뱃지 그리드 -->
+            <div id="members-grid" class="grid grid-cols-2 gap-2.5"></div>
+          </div>
+
+          <div class="bg-stone-100 rounded-2xl p-4 border border-stone-200/80 space-y-2">
+            <div class="flex items-center gap-1.5 text-xs font-bold text-stone-700">
+              <i data-lucide="shield-alert" class="w-4 h-4 text-brand-600"></i>
+              <span>안심 익명 보장 안내</span>
+            </div>
+            <p class="text-xs text-stone-500 leading-relaxed">
+              참여 인원 명단은 <strong>'우리 방 사람만 있는지 확인'</strong>하는 용도로만 표시되며, 누가 어떤 고민을 올렸는지는 전혀 연결되지 않습니다.
+            </p>
+          </div>
+
+          <!-- 방장 전용 방 종료 구역 -->
+          <div id="creator-control-box" class="hidden bg-rose-50/70 rounded-2xl p-4 border border-rose-200/80 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="text-xs font-extrabold text-rose-900">방장 전용 상담소 관리</p>
+                <p class="text-[11px] text-rose-700/80 mt-0.5 leading-relaxed">
+                  상담소를 종료하면 모든 고민·채팅·메시지·멤버 데이터가 <strong>서버에서 영구 삭제</strong>되며, 보안코드(<span id="creator-box-code" class="font-mono font-bold">------</span>)는 반납됩니다.
+                </p>
+              </div>
+            </div>
+            <button type="button" onclick="openCloseRoomConfirm()"
+              class="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white font-bold text-xs shadow-sm transition flex items-center justify-center gap-1.5">
+              <i data-lucide="power" class="w-3.5 h-3.5"></i>
+              <span>비밀 상담소 종료 및 데이터 영구 파기 (방장 권한)</span>
+            </button>
+          </div>
+        </div>
+      </main>
+
+      <!-- 하단 3단 내비게이션 바 -->
+      <nav class="bg-white border-t border-stone-200/90 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] grid grid-cols-3 gap-1 sticky bottom-0 z-20">
+        <button onclick="switchTab('write')" id="nav-write"
+          class="nav-btn flex flex-col items-center justify-center py-2 rounded-xl text-stone-400 hover:bg-stone-50 transition">
+          <i data-lucide="pen-square" class="w-5 h-5 mb-1"></i>
+          <span class="text-[11px] font-bold">고민 올리기</span>
+        </button>
+
+        <button onclick="switchTab('feed')" id="nav-feed"
+          class="nav-btn flex flex-col items-center justify-center py-2 rounded-xl text-brand-600 bg-brand-50/70 transition">
+          <i data-lucide="messages-square" class="w-5 h-5 mb-1"></i>
+          <span class="text-[11px] font-bold">고민 확인하기</span>
+        </button>
+
+        <button onclick="switchTab('members')" id="nav-members"
+          class="nav-btn flex flex-col items-center justify-center py-2 rounded-xl text-stone-400 hover:bg-stone-50 transition">
+          <i data-lucide="users" class="w-5 h-5 mb-1"></i>
+          <span class="text-[11px] font-bold">참여 인원 확인</span>
+        </button>
+      </nav>
+    </section>
+
+    <!-- ==========================================
+         3. 내 1:1 비밀 채팅방 목록 모달 (수신 3개 + 발신 3개 = 총 6개)
+    =========================================== -->
+    <div id="chat-list-modal" class="hidden fixed inset-0 z-40 bg-stone-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center">
+      <div class="w-full max-w-[430px] bg-white rounded-t-3xl sm:rounded-3xl p-5 max-h-[85dvh] flex flex-col shadow-2xl animate-fade-up pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        <div class="flex items-center justify-between pb-3 border-b border-stone-100">
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="text-base font-extrabold text-stone-900">내 1:1 비밀 대화함</h3>
+              <span id="modal-chat-count" class="px-2 py-0.5 rounded-full bg-brand-50 text-brand-700 text-xs font-extrabold">0 / 6</span>
+            </div>
+            <p class="text-[11px] text-stone-400 mt-0.5">내 고민 상담(최대 3) · 내가 신청한 대화(최대 3)</p>
+          </div>
+          <button onclick="closeChatListModal()" class="p-2 rounded-full hover:bg-stone-100 text-stone-500">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <div id="chat-rooms-list" class="py-3 space-y-4 overflow-y-auto flex-1"></div>
+      </div>
+    </div>
+
+    <!-- ==========================================
+         4. 1:1 비밀 채팅방 및 정체 공개 뷰 (h-dvh 적용)
+    =========================================== -->
+    <section id="chat-room-view" class="hidden fixed inset-0 z-50 flex justify-center bg-stone-900/40 h-dvh">
+      <div class="w-full max-w-[430px] bg-stone-50 h-dvh flex flex-col shadow-2xl">
+
+        <!-- 채팅방 상단 헤더 -->
+        <header class="bg-white border-b border-stone-200 px-3 py-2.5 flex items-center justify-between gap-2 shrink-0">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <button onclick="closeChatRoom()" class="p-2 rounded-xl hover:bg-stone-100 text-stone-600 shrink-0">
+              <i data-lucide="chevron-left" class="w-5 h-5"></i>
+            </button>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <h4 id="chat-partner-name" class="text-sm font-extrabold text-stone-900 truncate">익명의 멤버</h4>
+                <span id="chat-revealed-badge" class="hidden px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold shrink-0">정체 공개됨</span>
+              </div>
+              <div class="flex items-center gap-1 text-[11px] text-brand-600 font-semibold">
+                <i data-lucide="clock" class="w-3 h-3"></i>
+                <span id="chat-timer-text">남은 시간 계산 중</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 채팅방 나가기 버튼 -->
+          <button type="button" onclick="openLeaveChatConfirm()"
+            class="px-2.5 py-1.5 rounded-xl bg-stone-100 hover:bg-rose-50 hover:text-rose-600 text-stone-600 text-[11px] font-bold shrink-0 transition flex items-center gap-1">
+            <i data-lucide="door-open" class="w-3.5 h-3.5"></i>
+            <span>나가기</span>
+          </button>
+        </header>
+
+        <!-- 원문 고민 요약 배너 -->
+        <div class="bg-brand-50/90 border-b border-brand-100 px-4 py-2.5 shrink-0">
+          <div class="flex items-center gap-1.5 mb-0.5">
+            <p class="text-[11px] font-bold text-brand-700">연결된 고민</p>
+            <span id="chat-deleted-concern-badge" class="hidden px-1.5 py-0.2 rounded bg-stone-200 text-stone-600 text-[10px] font-bold">삭제된 고민</span>
+          </div>
+          <p id="chat-concern-preview" class="text-xs text-stone-700 line-clamp-2 leading-relaxed"></p>
+        </div>
+
+        <!-- 설정 시간 경과 후 정체 공개 선택 카드 -->
+        <div id="reveal-decision-card" class="hidden mx-3 mt-3 p-4 rounded-2xl bg-white border-2 border-brand-500 shadow-md animate-fade-up shrink-0">
+          <div class="flex items-start gap-2.5">
+            <div class="w-8 h-8 rounded-full bg-brand-100 text-brand-600 flex items-center justify-center shrink-0 mt-0.5">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+            </div>
+            <div class="flex-1">
+              <h5 id="reveal-card-title" class="text-xs font-extrabold text-stone-900">비밀 상담 시간이 종료되었습니다!</h5>
+              <p id="reveal-card-desc" class="text-[11px] text-stone-500 mt-1 leading-relaxed">
+                서로의 본방 닉네임을 공개할까요? <strong>양측 모두 [공개 동의]</strong>를 눌러야만 정체가 공개됩니다.
+              </p>
+
+              <!-- 투표 버튼 영역 -->
+              <div id="reveal-action-buttons" class="mt-3 grid grid-cols-2 gap-2">
+                <button onclick="handleRevealChoice(false)"
+                  class="py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition">
+                  비공개 유지
+                </button>
+                <button onclick="handleRevealChoice(true)"
+                  class="py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-xs transition">
+                  닉네임 공개 동의
+                </button>
+              </div>
+
+              <!-- 내 선택 완료 후 상태 표시 -->
+              <div id="reveal-status-box" class="hidden mt-3 p-2.5 rounded-xl bg-stone-50 border border-stone-200 text-center">
+                <p id="reveal-status-text" class="text-xs font-bold text-brand-700"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 메시지 내역 영역 -->
+        <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+
+        <!-- 상대방 퇴장 안내 배너 (상대방이 채팅방을 나간 경우 표시) -->
+        <div id="partner-left-banner" class="hidden bg-stone-200/90 border-t border-stone-300 px-4 py-3.5 text-center shrink-0 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+          <p class="text-xs font-extrabold text-stone-700">상대방이 채팅방을 나갔습니다.</p>
+          <p class="text-[11px] text-stone-500 mt-0.5">이 대화방은 보관 전용으로 전환되며 내 활성 채팅방 개수(3개 한도)에서 제외되었습니다.</p>
+        </div>
+
+        <!-- 메시지 입력창 -->
+        <form id="chat-input-form" onsubmit="sendChatMessage(event)" class="bg-white border-t border-stone-200 px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] flex items-center gap-2 shrink-0">
+          <input id="chat-input" type="text" placeholder="따뜻한 위로와 공감을 건네보세요..."
+            class="flex-1 px-4 py-2.5 rounded-full bg-stone-100 text-sm text-stone-800 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition" />
+          <button type="submit"
+            class="w-10 h-10 rounded-full bg-brand-600 hover:bg-brand-700 text-white flex items-center justify-center shrink-0 shadow-xs transition">
+            <i data-lucide="send" class="w-4 h-4"></i>
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         5. 방장 전용 상담소 종료 확인 모달
+    =========================================== -->
+    <div id="close-room-modal" class="hidden fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-xs flex items-center justify-center p-5">
+      <div class="w-full max-w-[360px] bg-white rounded-3xl p-5 shadow-2xl animate-fade-up space-y-4">
+        <div class="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-extrabold text-stone-900">비밀 상담소를 종료할까요?</h3>
+          <p class="text-xs text-stone-500 mt-1.5 leading-relaxed">
+            종료 즉시 이 방의 모든 고민, 1:1 대화, 메시지, 참여자 기록이 <strong>영구 삭제</strong>되며, 보안코드(<span id="modal-close-code" class="font-mono font-bold text-stone-800">------</span>)는 반납됩니다.
+          </p>
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button type="button" onclick="closeCloseRoomConfirm()"
+            class="py-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition">
+            취소
+          </button>
+          <button type="button" id="btn-confirm-close-room" onclick="confirmCloseRoom()"
+            class="py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs transition">
+            영구 파기 및 종료
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==========================================
+         6. 고민 삭제 확인 모달
+    =========================================== -->
+    <div id="delete-concern-modal" class="hidden fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-xs flex items-center justify-center p-5">
+      <div class="w-full max-w-[350px] bg-white rounded-3xl p-5 shadow-2xl animate-fade-up space-y-4">
+        <div class="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
+          <i data-lucide="trash-2" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-extrabold text-stone-900">작성한 고민을 삭제할까요?</h3>
+          <p class="text-xs text-stone-500 mt-1.5 leading-relaxed">
+            피드에서 고민 글이 즉시 삭제됩니다. 이미 시작된 1:1 비밀 채팅방은 대화를 이어갈 수 있도록 그대로 유지됩니다.
+          </p>
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button type="button" onclick="closeDeleteConcernConfirm()"
+            class="py-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition">
+            취소
+          </button>
+          <button type="button" onclick="confirmDeleteConcern()"
+            class="py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs transition">
+            고민 삭제하기
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==========================================
+         7. 1:1 채팅방 나가기 확인 모달
+    =========================================== -->
+    <div id="leave-chat-modal" class="hidden fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-xs flex items-center justify-center p-5">
+      <div class="w-full max-w-[350px] bg-white rounded-3xl p-5 shadow-2xl animate-fade-up space-y-4">
+        <div class="w-10 h-10 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center">
+          <i data-lucide="door-open" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-extrabold text-stone-900">이 1:1 채팅방을 나가시겠습니까?</h3>
+          <p class="text-xs text-stone-500 mt-1.5 leading-relaxed">
+            내 대화 목록에서 제거되어 새 대화를 시작할 수 있게 되며, 상대방 화면에는 <strong>"상대방이 채팅방을 나갔습니다"</strong> 안내가 표시됩니다.
+          </p>
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button type="button" onclick="closeLeaveChatConfirm()"
+            class="py-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition">
+            취소
+          </button>
+          <button type="button" onclick="confirmLeaveChat()"
+            class="py-3 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold shadow-xs transition">
+            채팅방 나가기
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Firebase SDK (실시간 다중 사용자 동기화 및 인증) -->
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+    import {
+      getFirestore,
+      collection,
+      doc,
+      setDoc,
+      getDoc,
+      getDocs,
+      addDoc,
+      updateDoc,
+      deleteDoc,
+      writeBatch,
+      onSnapshot,
+      query,
+      where,
+      serverTimestamp
+    } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+    const MAX_INCOMING_CHATS = 3; // 내 고민에 신청 온 대화 최대 3개
+    const MAX_OUTGOING_CHATS = 3; // 내가 신청한 대화 최대 3개
+    const STORAGE_KEY = 'secret_counseling_session_v2';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDur6AfvF_yx8kA53q653mA_7E8nxGdvWA",
+      authDomain: "second-step-b8952.firebaseapp.com",
+      projectId: "second-step-b8952",
+      storageBucket: "second-step-b8952.firebasestorage.app",
+      messagingSenderId: "423466415250",
+      appId: "1:423466415250:web:0cbf7241c4cfaa3ba9a24b"
+    };
+    const appId = 'secret-counseling-tool';
+
+    let app = null;
+    let auth = null;
+    let db = null;
+    let currentUser = null;
+
+    // 앱 전역 상태
+    const state = {
+      gateMode: 'join',
+      roomCode: '',
+      sessionId: '',
+      roomName: '',
+      isRoomCreator: false,
+      myNickname: '',
+      myPin: '',
+      memberId: '', // PIN 인증을 통해 유지되는 멤버 고유 식별 ID
+      selectedRevealHours: 48,
+      activeTab: 'feed',
+      members: [],
+      concerns: [],
+      allSessionChats: [], // 현재 방 전체 채팅방 (내 고민 정원 3명 체크용)
+      chatRooms: [], // 내가 참여 중인 채팅방 (나가지 않은 방만)
+      unreadChatIds: new Set(),
+      lastKnownMsgCountByChat: {},
+      initialChatsLoaded: false,
+      activeChatId: null,
+      activeMessages: [],
+      pendingDeleteConcernId: null,
+      unsubRoom: null,
+      unsubMembers: null,
+      unsubConcerns: null,
+      unsubChats: null,
+      unsubMessages: null,
+      timerInterval: null,
+      checkedRoomData: null
+    };
+
+    // Firestore 경로 헬퍼
+    function getPublicCol(colName) {
+      return collection(db, 'artifacts', appId, 'public', 'data', colName);
+    }
+
+    function getPublicDoc(colName, docId) {
+      return doc(db, 'artifacts', appId, 'public', 'data', colName, docId);
+    }
+
+    // 로컬 저장소 세션 헬퍼
+    function saveLocalSession(data) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch (e) {
+        console.warn('localStorage save failed:', e);
+      }
+    }
+
+    function loadLocalSession() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function clearLocalSession() {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (e) {
+        console.warn('localStorage clear failed:', e);
+      }
+    }
+
+    // 인증 초기화 및 자동 재접속
+    async function initAuth() {
+      if (!firebaseConfig) {
+        showToast('Firebase 설정(firebaseConfig)이 비어 있습니다.', 'error');
+        return;
+      }
+      try {
+        app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        const existingUser = await new Promise((resolve) => {
+          const unsub = onAuthStateChanged(auth, (user) => {
+            unsub();
+            resolve(user);
+          });
+        });
+
+        if (existingUser) {
+          currentUser = existingUser;
+        } else if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+
+        await tryAutoRestoreSession();
+      } catch (err) {
+        console.error('Auth error:', err);
+        const code = err?.code || '';
+        if (code === 'auth/operation-not-allowed') {
+          showToast('Firebase 콘솔 > Authentication에서 [익명] 로그인을 켜주세요!', 'error');
+        } else if (code === 'auth/unauthorized-domain') {
+          showToast('Firebase 콘솔 > Authentication > 설정에서 현재 도메인을 추가해 주세요!', 'error');
+        } else {
+          showToast(`Firebase 인증 오류: ${code || err.message}`, 'error');
+        }
+      }
+    }
+
+    // 저장된 세션(코드 + 닉네임 + PIN)으로 자동 복구
+    async function tryAutoRestoreSession() {
+      const saved = loadLocalSession();
+      if (!saved || !saved.roomCode || !saved.nickname || !saved.pin || !currentUser || !db) return;
+
+      try {
+        const roomSnap = await getDoc(getPublicDoc('secret_rooms', saved.roomCode));
+        if (!roomSnap.exists()) {
+          clearLocalSession();
+          return;
+        }
+
+        const roomData = roomSnap.data();
+        if (roomData.isActive === false || (saved.sessionId && roomData.sessionId !== saved.sessionId)) {
+          clearLocalSession();
+          showToast(`이전에 참여했던 상담소([${saved.roomCode}])는 이미 종료되었습니다.`, 'info');
+          return;
+        }
+
+        const sessionId = roomData.sessionId || saved.roomCode;
+        const memberDocId = `${sessionId}_${saved.nickname}`;
+        const memberSnap = await getDoc(getPublicDoc('secret_members', memberDocId));
+
+        if (!memberSnap.exists() || memberSnap.data().pin !== saved.pin) {
+          clearLocalSession();
+          return;
+        }
+
+        const memberData = memberSnap.data();
+        await enterSession({
+          code: saved.roomCode,
+          sessionId,
+          roomName: roomData.roomName,
+          isCreator: Boolean(memberData.isCreator),
+          nickname: saved.nickname,
+          pin: saved.pin,
+          memberId: memberData.memberId
+        });
+
+        showToast(
+          memberData.isCreator
+            ? `방장 권한으로 '${roomData.roomName}'에 자동 재접속했습니다.`
+            : `'${roomData.roomName}'에 ${saved.nickname}님으로 자동 재접속했습니다.`,
+          'success'
+        );
+      } catch (err) {
+        console.error('Auto restore session error:', err);
+      }
+    }
+
+    const authReadyPromise = initAuth();
+
+    // 6자리 중복 없는 보안코드 생성
+    function generateSixCharCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let result = '';
+      for (let i = 0; i < 6; i++) {
+        result += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return result;
+    }
+
+    async function allocateUniqueRoomCode() {
+      for (let attempt = 0; attempt < 25; attempt++) {
+        const candidate = generateSixCharCode();
+        const snap = await getDoc(getPublicDoc('secret_rooms', candidate));
+        if (!snap.exists()) return candidate;
+        const data = snap.data();
+        if (data && data.isActive === false) return candidate;
+      }
+      throw new Error('사용 가능한 보안코드를 생성하지 못했습니다. 다시 시도해 주세요.');
+    }
+
+    // 게이트 화면 모드 전환
+    function switchGateMode(mode) {
+      state.gateMode = mode;
+      const joinTab = document.getElementById('gate-mode-join');
+      const createTab = document.getElementById('gate-mode-create');
+      const joinBox = document.getElementById('join-form-box');
+      const createBox = document.getElementById('create-form-box');
+      const titleEl = document.getElementById('gate-room-title');
+      const subEl = document.getElementById('gate-room-subtitle');
+
+      if (mode === 'join') {
+        joinTab.className = 'py-2.5 rounded-xl text-xs font-bold bg-white text-brand-700 shadow-2xs transition';
+        createTab.className = 'py-2.5 rounded-xl text-xs font-bold text-stone-500 hover:text-stone-700 transition';
+        joinBox.classList.remove('hidden');
+        createBox.classList.add('hidden');
+        if (state.checkedRoomData) {
+          titleEl.textContent = state.checkedRoomData.roomName;
+          subEl.innerHTML = '방장이 개설한 비밀 상담소입니다.<br/>본방 닉네임과 개인 PIN 4자리를 입력해 입장하세요.';
+        } else {
+          titleEl.textContent = '우리 방 비밀 고민 상담소';
+          subEl.innerHTML = '발급된 6자리 보안코드로 입장하거나,<br/>방장이라면 새 상담소를 개설해 코드를 공유하세요.';
+        }
+      } else {
+        createTab.className = 'py-2.5 rounded-xl text-xs font-bold bg-white text-brand-700 shadow-2xs transition';
+        joinTab.className = 'py-2.5 rounded-xl text-xs font-bold text-stone-500 hover:text-stone-700 transition';
+        createBox.classList.remove('hidden');
+        joinBox.classList.add('hidden');
+        titleEl.textContent = '새 비밀 상담소 개설';
+        subEl.innerHTML = '본방 이름과 방장 닉네임, PIN 4자리를 입력하면<br/>중복 없는 6자리 보안코드가 자동 발급됩니다.';
+      }
+    }
+
+    // 6자리 코드 실시간 조회
+    async function onRoomCodeInput() {
+      const codeInput = document.getElementById('room-code');
+      const code = codeInput.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      codeInput.value = code;
+
+      const hintEl = document.getElementById('code-status-hint');
+      const titleEl = document.getElementById('gate-room-title');
+      const subEl = document.getElementById('gate-room-subtitle');
+
+      if (code.length < 6) {
+        state.checkedRoomData = null;
+        hintEl.textContent = '방장이 공유한 6자리 코드를 입력하면 방 이름이 확인됩니다.';
+        hintEl.className = 'text-[11px] text-stone-400 mt-1';
+        if (state.gateMode === 'join') {
+          titleEl.textContent = '우리 방 비밀 고민 상담소';
+          subEl.innerHTML = '발급된 6자리 보안코드로 입장하거나,<br/>방장이라면 새 상담소를 개설해 코드를 공유하세요.';
+        }
+        return;
+      }
+
+      if (!db) await authReadyPromise;
+      if (!db) return;
+
+      try {
+        const roomSnap = await getDoc(getPublicDoc('secret_rooms', code));
+        if (!roomSnap.exists() || roomSnap.data().isActive === false) {
+          state.checkedRoomData = null;
+          hintEl.textContent = '존재하지 않거나 이미 종료된 보안코드입니다.';
+          hintEl.className = 'text-[11px] text-rose-500 font-semibold mt-1';
+          titleEl.textContent = '유효하지 않은 보안코드';
+          return;
+        }
+
+        const roomData = roomSnap.data();
+        state.checkedRoomData = roomData;
+        hintEl.textContent = `확인됨: '${roomData.roomName}' (개설자: ${roomData.creatorNickname})`;
+        hintEl.className = 'text-[11px] text-emerald-600 font-semibold mt-1';
+        titleEl.textContent = roomData.roomName;
+        subEl.innerHTML = '방장이 개설한 비밀 상담소입니다.<br/>본방 닉네임과 개인 PIN 4자리를 입력해 입장하세요.';
+      } catch (err) {
+        console.error('Code lookup error:', err);
+      }
+    }
+
+    // [방장] 새 상담소 개설
+    async function handleCreateRoom() {
+      const roomName = document.getElementById('create-room-name').value.trim();
+      const nickname = document.getElementById('create-nickname').value.trim();
+      const pin = document.getElementById('create-pin').value.trim();
+
+      if (!roomName) {
+        showToast('본방 이름을 입력해 주세요.', 'error');
+        return;
+      }
+      if (!nickname) {
+        showToast('방장 본방 닉네임을 입력해 주세요.', 'error');
+        return;
+      }
+      if (!/^\d{4}$/.test(pin)) {
+        showToast('개인 PIN은 숫자 4자리로 입력해 주세요.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btn-create-room');
+      btn.disabled = true;
+
+      try {
+        await authReadyPromise;
+        if (!currentUser || !db) {
+          showToast('서버 연결 중입니다. 잠시 후 다시 눌러주세요.', 'error');
+          btn.disabled = false;
+          return;
+        }
+
+        const newCode = await allocateUniqueRoomCode();
+        const sessionId = `${newCode}_${Date.now()}`;
+        const memberId = `mem_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+        await setDoc(getPublicDoc('secret_rooms', newCode), {
+          roomCode: newCode,
+          sessionId,
+          roomName,
+          isActive: true,
+          creatorMemberId: memberId,
+          creatorUid: currentUser.uid,
+          creatorNickname: nickname,
+          createdAt: serverTimestamp()
+        });
+
+        await enterSession({
+          code: newCode,
+          sessionId,
+          roomName,
+          isCreator: true,
+          nickname,
+          pin,
+          memberId
+        });
+
+        showToast(`상담소 개설 완료! 보안코드 [${newCode}]를 단톡방에 공유하세요.`, 'success');
+      } catch (err) {
+        console.error('Create room error:', err);
+        showToast(err.message || '방 개설 중 오류가 발생했습니다.', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // [멤버 & 재접속 방장] 6자리 보안코드 + 닉네임 + 4자리 PIN으로 입장
+    async function handleJoinEnter() {
+      const code = document.getElementById('room-code').value.trim().toUpperCase();
+      const nickname = document.getElementById('join-nickname').value.trim();
+      const pin = document.getElementById('join-pin').value.trim();
+
+      if (code.length !== 6) {
+        showToast('6자리 보안코드를 정확히 입력해 주세요.', 'error');
+        return;
+      }
+      if (!nickname) {
+        showToast('본방에서 쓰는 내 닉네임을 입력해 주세요.', 'error');
+        return;
+      }
+      if (!/^\d{4}$/.test(pin)) {
+        showToast('개인 PIN 4자리 숫자를 입력해 주세요.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btn-join-enter');
+      btn.disabled = true;
+
+      try {
+        await authReadyPromise;
+        if (!currentUser || !db) {
+          showToast('서버 연결 중입니다. 잠시 후 다시 눌러주세요.', 'error');
+          btn.disabled = false;
+          return;
+        }
+
+        const roomSnap = await getDoc(getPublicDoc('secret_rooms', code));
+        if (!roomSnap.exists() || roomSnap.data().isActive === false) {
+          showToast('유효하지 않거나 이미 종료된 6자리 보안코드입니다.', 'error');
+          btn.disabled = false;
+          return;
+        }
+
+        const roomData = roomSnap.data();
+        const sessionId = roomData.sessionId || code;
+
+        // 동일 세션 내 닉네임 중복 및 PIN 검증 (사칭 방지 & 기존 계정 복구)
+        const memberDocId = `${sessionId}_${nickname}`;
+        const existingMemberSnap = await getDoc(getPublicDoc('secret_members', memberDocId));
+
+        let memberId = '';
+        let isCreator = false;
+
+        if (existingMemberSnap.exists()) {
+          const existingData = existingMemberSnap.data();
+          if (existingData.pin !== pin) {
+            showToast('이미 사용 중인 본방 닉네임입니다. 본인이라면 처음 설정한 4자리 PIN을 정확히 입력해 주세요.', 'error');
+            btn.disabled = false;
+            return;
+          }
+          // PIN 일치 -> 기존 멤버(또는 방장) 계정 100% 복구
+          memberId = existingData.memberId;
+          isCreator = Boolean(existingData.isCreator) || (roomData.creatorMemberId === memberId);
+        } else {
+          // 신규 멤버 입장
+          memberId = `mem_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+          isCreator = false;
+        }
+
+        await enterSession({
+          code,
+          sessionId,
+          roomName: roomData.roomName,
+          isCreator,
+          nickname,
+          pin,
+          memberId
+        });
+
+        showToast(
+          existingMemberSnap.exists()
+            ? `'${roomData.roomName}'에 기존 계정(${nickname})으로 복귀했습니다.`
+            : `'${roomData.roomName}'에 ${nickname}님으로 입장했습니다.`,
+          'success'
+        );
+      } catch (err) {
+        console.error('Join enter error:', err);
+        showToast('입장 처리 중 오류가 발생했습니다.', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // 공통 세션 진입 처리
+    async function enterSession({ code, sessionId, roomName, isCreator, nickname, pin, memberId }) {
+      state.roomCode = code;
+      state.sessionId = sessionId;
+      state.roomName = roomName;
+      state.isRoomCreator = isCreator;
+      state.myNickname = nickname;
+      state.myPin = pin;
+      state.memberId = memberId;
+      state.initialChatsLoaded = false;
+      state.lastKnownMsgCountByChat = {};
+      state.unreadChatIds.clear();
+
+      // 닉네임 기반 고유 문서로 저장 (중복 방지 + PIN 보존)
+      const memberDocId = `${sessionId}_${nickname}`;
+      await setDoc(getPublicDoc('secret_members', memberDocId), {
+        sessionId,
+        roomCode: code,
+        memberId,
+        uid: currentUser.uid,
+        nickname,
+        pin,
+        isCreator,
+        joinedAt: serverTimestamp()
+      }, { merge: true });
+
+      document.getElementById('header-room-code').textContent = code;
+      document.getElementById('header-room-name').textContent = roomName;
+      document.title = `${roomName} - 비밀 고민 상담소`;
+
+      const creatorBadge = document.getElementById('header-creator-badge');
+      const creatorBox = document.getElementById('creator-control-box');
+      if (isCreator) {
+        creatorBadge.classList.remove('hidden');
+        creatorBox.classList.remove('hidden');
+        document.getElementById('creator-box-code').textContent = code;
+      } else {
+        creatorBadge.classList.add('hidden');
+        creatorBox.classList.add('hidden');
+      }
+
+      document.getElementById('gate-screen').classList.add('hidden');
+      document.getElementById('main-screen').classList.remove('hidden');
+
+      saveLocalSession({
+        roomCode: code,
+        sessionId,
+        nickname,
+        pin
+      });
+
+      subscribeRealtimeData();
+      switchTab('feed');
+    }
+
+    // 초기 화면으로 일시 나가기
+    function leaveCurrentSession() {
+      cleanupSubscriptions();
+
+      const prevCode = state.roomCode;
+      const prevNick = state.myNickname;
+
+      clearLocalSession();
+      resetStateFields();
+
+      closeChatRoom();
+      closeChatListModal();
+      closeCloseRoomConfirm();
+      closeDeleteConcernConfirm();
+      closeLeaveChatConfirm();
+
+      document.getElementById('main-screen').classList.add('hidden');
+      document.getElementById('gate-screen').classList.remove('hidden');
+      switchGateMode('join');
+      document.getElementById('room-code').value = prevCode || '';
+      document.getElementById('join-nickname').value = prevNick || '';
+      document.getElementById('join-pin').value = '';
+      onRoomCodeInput();
+
+      showToast('초기 화면으로 나왔습니다. 코드·닉네임·PIN 4자리로 언제든 다시 입장할 수 있습니다.', 'info');
+    }
+
+    function cleanupSubscriptions() {
+      if (state.unsubRoom) { state.unsubRoom(); state.unsubRoom = null; }
+      if (state.unsubMembers) { state.unsubMembers(); state.unsubMembers = null; }
+      if (state.unsubConcerns) { state.unsubConcerns(); state.unsubConcerns = null; }
+      if (state.unsubChats) { state.unsubChats(); state.unsubChats = null; }
+      if (state.unsubMessages) { state.unsubMessages(); state.unsubMessages = null; }
+      if (state.timerInterval) { clearInterval(state.timerInterval); state.timerInterval = null; }
+    }
+
+    function resetStateFields() {
+      state.roomCode = '';
+      state.sessionId = '';
+      state.roomName = '';
+      state.isRoomCreator = false;
+      state.myNickname = '';
+      state.myPin = '';
+      state.memberId = '';
+      state.activeChatId = null;
+      state.members = [];
+      state.concerns = [];
+      state.allSessionChats = [];
+      state.chatRooms = [];
+      state.unreadChatIds.clear();
+      state.lastKnownMsgCountByChat = {};
+      state.initialChatsLoaded = false;
+    }
+
+    // 클립보드 복사 유틸
+    function copyTextToClipboard(text, successMsg) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg, 'success');
+      } catch (err) {
+        showToast(text, 'info');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // 6자리 보안코드만 복사
+    function copyRoomCode() {
+      if (!state.roomCode) return;
+      copyTextToClipboard(state.roomCode, `보안코드 [${state.roomCode}]가 복사되었습니다.`);
+    }
+
+    // 단톡방 공유용 초대장 일괄 복사
+    function copyInviteMessage() {
+      if (!state.roomCode) return;
+      const shareUrl = window.location.href.split('#')[0];
+      const inviteText = `[${state.roomName}] 비밀 고민 상담소가 열렸습니다!\n• 접속 링크: ${shareUrl}\n• 6자리 보안코드: ${state.roomCode}\n* 본방 닉네임과 나만의 4자리 PIN을 입력해 입장해 주세요.`;
+      copyTextToClipboard(inviteText, '단톡방 초대장이 복사되었습니다. 바로 붙여넣기 해보세요!');
+    }
+
+    // 방장 전용 상담소 종료 모달
+    function openCloseRoomConfirm() {
+      if (!state.isRoomCreator) return;
+      document.getElementById('modal-close-code').textContent = state.roomCode;
+      document.getElementById('close-room-modal').classList.remove('hidden');
+    }
+
+    function closeCloseRoomConfirm() {
+      document.getElementById('close-room-modal').classList.add('hidden');
+    }
+
+    // 방장 상담소 종료 및 해당 세션 데이터 영구 파기
+    async function confirmCloseRoom() {
+      if (!state.isRoomCreator || !state.roomCode || !db) return;
+
+      const btn = document.getElementById('btn-confirm-close-room');
+      btn.disabled = true;
+
+      try {
+        const sid = state.sessionId;
+        const code = state.roomCode;
+
+        // 1. 먼저 방 비활성화 처리하여 다른 멤버들의 화면도 즉시 종료 트리거
+        await updateDoc(getPublicDoc('secret_rooms', code), {
+          isActive: false,
+          closedAt: serverTimestamp()
+        });
+
+        // 2. 해당 세션의 고민, 채팅, 메시지, 멤버 문서 일괄 영구 삭제
+        const collectionsToPurge = ['secret_concerns', 'secret_chats', 'secret_messages', 'secret_members'];
+        let batch = writeBatch(db);
+        let opCount = 0;
+
+        for (const colName of collectionsToPurge) {
+          const qSnap = await getDocs(query(getPublicCol(colName), where('sessionId', '==', sid)));
+          for (const d of qSnap.docs) {
+            batch.delete(d.ref);
+            opCount++;
+            if (opCount >= 450) {
+              await batch.commit();
+              batch = writeBatch(db);
+              opCount = 0;
+            }
+          }
+        }
+        if (opCount > 0) {
+          await batch.commit();
+        }
+
+        closeCloseRoomConfirm();
+      } catch (err) {
+        console.error('Close and purge room error:', err);
+        showToast('상담소 종료 처리 중 오류가 발생했습니다.', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // 방 종료 감지 시 모든 클라이언트 초기화
+    function handleSessionClosedCleanup() {
+      cleanupSubscriptions();
+      clearLocalSession();
+      const closedCode = state.roomCode;
+      resetStateFields();
+
+      closeChatRoom();
+      closeChatListModal();
+      closeCloseRoomConfirm();
+      closeDeleteConcernConfirm();
+      closeLeaveChatConfirm();
+
+      document.getElementById('main-screen').classList.add('hidden');
+      document.getElementById('gate-screen').classList.remove('hidden');
+      document.getElementById('room-code').value = '';
+      document.getElementById('join-pin').value = '';
+      switchGateMode('join');
+
+      showToast(`방장이 상담소를 종료해 모든 기록이 영구 삭제되었습니다. 코드 [${closedCode}]는 재사용 가능합니다.`, 'info');
+    }
+
+    // Firestore 실시간 구독 시작
+    function subscribeRealtimeData() {
+      const sid = state.sessionId;
+      const code = state.roomCode;
+      const myMid = state.memberId;
+
+      cleanupSubscriptions();
+
+      // 0. 방 활성 상태 감지
+      state.unsubRoom = onSnapshot(getPublicDoc('secret_rooms', code), (snap) => {
+        if (!snap.exists()) {
+          handleSessionClosedCleanup();
+          return;
+        }
+        const data = snap.data();
+        if (data.isActive === false || data.sessionId !== sid) {
+          handleSessionClosedCleanup();
+        }
+      });
+
+      // 1. 참여 인원 실시간 동기화
+      const membersQuery = query(getPublicCol('secret_members'), where('sessionId', '==', sid));
+      state.unsubMembers = onSnapshot(membersQuery, (snapshot) => {
+        const list = [];
+        snapshot.forEach((d) => list.push({ id: d.id, ...d.data() }));
+        list.sort((a, b) => (a.joinedAt?.toMillis?.() || 0) - (b.joinedAt?.toMillis?.() || 0));
+        state.members = list;
+        renderMembers();
+      });
+
+      // 2. 익명 고민 피드 실시간 동기화
+      const concernsQuery = query(getPublicCol('secret_concerns'), where('sessionId', '==', sid));
+      state.unsubConcerns = onSnapshot(concernsQuery, (snapshot) => {
+        const list = [];
+        snapshot.forEach((d) => list.push({ id: d.id, ...d.data() }));
+        list.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+        state.concerns = list;
+        renderConcernsFeed();
+      });
+
+      // 3. 1:1 비밀 채팅방 실시간 동기화 + 새 메시지/새 대화 인앱 알림
+      const chatsQuery = query(getPublicCol('secret_chats'), where('sessionId', '==', sid));
+      state.unsubChats = onSnapshot(chatsQuery, (snapshot) => {
+        const allChats = [];
+        snapshot.forEach((d) => allChats.push({ id: d.id, ...d.data() }));
+        state.allSessionChats = allChats;
+
+        // 내가 참여 중이고, 내가 나가지 않은 채팅방만 필터링
+        const myChats = allChats
+          .filter((c) => {
+            const isParticipant = Array.isArray(c.participants) && c.participants.includes(myMid);
+            const leftBy = c.leftBy || {};
+            return isParticipant && !leftBy[myMid];
+          })
+          .sort((a, b) => (b.lastMessageAtMs || b.createdAtMs || 0) - (a.lastMessageAtMs || a.createdAtMs || 0));
+
+        // 실시간 새 메시지 / 새 대화 신청 감지 알림
+        if (state.initialChatsLoaded) {
+          myChats.forEach((chat) => {
+            const prevCount = state.lastKnownMsgCountByChat[chat.id];
+            const currCount = chat.messageCount || 0;
+            const leftBy = chat.leftBy || {};
+            const partnerLeft = Object.keys(leftBy).some((k) => k !== myMid && leftBy[k]);
+
+            // 새 대화방이 처음 생성되어 나에게 도착한 경우
+            if (prevCount === undefined && chat.initiatorMemberId !== myMid) {
+              state.unreadChatIds.add(chat.id);
+              showToast('💬 내 고민에 새로운 1:1 비밀 대화가 도착했습니다!', 'info');
+            }
+            // 기존 대화방에 상대방이 새 메시지를 보낸 경우
+            else if (prevCount !== undefined && currCount > prevCount && chat.lastSenderMemberId !== myMid && !partnerLeft) {
+              if (state.activeChatId !== chat.id) {
+                state.unreadChatIds.add(chat.id);
+                const partnerInfo = getPartnerDisplayInfo(chat);
+                showToast(`💬 [${partnerInfo.name}]님의 새 메시지가 도착했습니다!`, 'info');
+              }
+            }
+          });
+        }
+
+        // 현재 메시지 카운트 스냅샷 갱신
+        const nextCounts = {};
+        myChats.forEach((c) => {
+          nextCounts[c.id] = c.messageCount || 0;
+        });
+        state.lastKnownMsgCountByChat = nextCounts;
+        state.initialChatsLoaded = true;
+
+        state.chatRooms = myChats;
+        updateChatCountUI();
+        renderChatRoomsList();
+
+        if (state.activeChatId) {
+          const activeRoom = state.chatRooms.find((c) => c.id === state.activeChatId);
+          if (activeRoom) {
+            renderActiveChatHeaderAndReveal(activeRoom);
+          }
+        }
+      });
+    }
+
+    // 하단 3단 탭 전환
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+
+      document.getElementById('tab-write').classList.add('hidden');
+      document.getElementById('tab-feed').classList.add('hidden');
+      document.getElementById('tab-members').classList.add('hidden');
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        btn.classList.remove('text-brand-600', 'bg-brand-50/70');
+        btn.classList.add('text-stone-400');
+      });
+
+      const activeBtn = document.getElementById(`nav-${tabName}`);
+      activeBtn.classList.remove('text-stone-400');
+      activeBtn.classList.add('text-brand-600', 'bg-brand-50/70');
+
+      if (tabName === 'feed') renderConcernsFeed();
+      if (tabName === 'members') renderMembers();
+    }
+
+    // 글자수 카운터
+    function updateCharCount() {
+      const len = document.getElementById('concern-input').value.length;
+      document.getElementById('char-count').textContent = `${len} / 350자`;
+    }
+
+    // 정체 공개 대기 시간 선택 (12 / 24 / 48시간)
+    function selectRevealHours(hours) {
+      state.selectedRevealHours = hours;
+      document.querySelectorAll('.hours-btn').forEach((btn) => {
+        btn.className = 'hours-btn py-2 rounded-xl border border-stone-200 bg-white text-stone-600 text-xs font-bold transition';
+      });
+      const selectedBtn = document.getElementById(`btn-hours-${hours}`);
+      if (selectedBtn) {
+        selectedBtn.className = 'hours-btn py-2 rounded-xl border-2 border-brand-600 bg-brand-50 text-brand-700 text-xs font-extrabold transition';
+      }
+    }
+
+    function toggleDurationSelector() {
+      const checked = document.getElementById('allow-reveal-toggle').checked;
+      const box = document.getElementById('reveal-duration-box');
+      if (checked) {
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+
+    // 새 익명 고민 등록
+    async function submitConcern() {
+      const textarea = document.getElementById('concern-input');
+      const content = textarea.value.trim();
+      const allowReveal = document.getElementById('allow-reveal-toggle').checked;
+      const revealHours = allowReveal ? state.selectedRevealHours : 48;
+
+      if (!content) {
+        showToast('고민 내용을 입력해 주세요.', 'error');
+        return;
+      }
+
+      const nextNumber = String(state.concerns.length + 1).padStart(2, '0');
+      const anonAlias = `익명의 멤버 #${nextNumber}`;
+
+      try {
+        await addDoc(getPublicCol('secret_concerns'), {
+          sessionId: state.sessionId,
+          roomCode: state.roomCode,
+          authorMemberId: state.memberId,
+          authorUid: currentUser.uid,
+          authorRealName: state.myNickname,
+          anonAlias,
+          content,
+          allowReveal,
+          revealHours,
+          createdAtMs: Date.now(),
+          reactions: {
+            heart: [],
+            hug: [],
+            clap: []
+          }
+        });
+
+        textarea.value = '';
+        updateCharCount();
+        showToast('익명 고민이 등록되었습니다.', 'success');
+        switchTab('feed');
+      } catch (err) {
+        console.error('Submit concern error:', err);
+        showToast('고민 등록 중 오류가 발생했습니다.', 'error');
+      }
+    }
+
+    // 고민 삭제 모달 제어
+    function openDeleteConcernConfirm(concernId) {
+      state.pendingDeleteConcernId = concernId;
+      document.getElementById('delete-concern-modal').classList.remove('hidden');
+    }
+
+    function closeDeleteConcernConfirm() {
+      state.pendingDeleteConcernId = null;
+      document.getElementById('delete-concern-modal').classList.add('hidden');
+    }
+
+    // 고민 삭제 실행 (연결된 채팅방은 유지하되 isConcernDeleted 표시)
+    async function confirmDeleteConcern() {
+      const concernId = state.pendingDeleteConcernId;
+      if (!concernId || !db) return;
+
+      try {
+        await deleteDoc(getPublicDoc('secret_concerns', concernId));
+
+        // 해당 고민으로 이미 열려있는 1:1 채팅방이 있다면 유지하되 삭제 뱃지 플래그만 업데이트
+        const relatedChats = state.allSessionChats.filter((c) => c.concernId === concernId);
+        for (const chat of relatedChats) {
+          await updateDoc(getPublicDoc('secret_chats', chat.id), {
+            isConcernDeleted: true
+          });
+        }
+
+        closeDeleteConcernConfirm();
+        showToast('고민이 삭제되었습니다. 기존 1:1 대화방은 그대로 유지됩니다.', 'info');
+      } catch (err) {
+        console.error('Delete concern error:', err);
+        showToast('고민 삭제 중 오류가 발생했습니다.', 'error');
+      }
+    }
+
+    // 상대 시간 포맷
+    function formatTimeAgo(ms) {
+      if (!ms) return '방금 전';
+      const diffSec = Math.floor((Date.now() - ms) / 1000);
+      if (diffSec < 60) return '방금 전';
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return `${diffMin}분 전`;
+      const diffHour = Math.floor(diffMin / 60);
+      if (diffHour < 24) return `${diffHour}시간 전`;
+      return `${Math.floor(diffHour / 24)}일 전`;
+    }
+
+    // [탭 2] 고민 피드 렌더링
+    function renderConcernsFeed() {
+      const container = document.getElementById('concerns-list');
+
+      if (state.concerns.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl p-8 text-center border border-stone-200/80">
+            <p class="text-sm font-bold text-stone-700">아직 등록된 익명 고민이 없습니다</p>
+            <p class="text-xs text-stone-400 mt-1">하단 [고민 올리기] 탭에서 첫 속마음을 남겨보세요.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = state.concerns.map((item) => {
+        const isMine = item.authorMemberId === state.memberId;
+        const reactions = item.reactions || { heart: [], hug: [], clap: [] };
+
+        const heartArr = Array.isArray(reactions.heart) ? reactions.heart : [];
+        const hugArr = Array.isArray(reactions.hug) ? reactions.hug : [];
+        const clapArr = Array.isArray(reactions.clap) ? reactions.clap : [];
+
+        const hasHeart = heartArr.includes(state.memberId);
+        const hasHug = hugArr.includes(state.memberId);
+        const hasClap = clapArr.includes(state.memberId);
+
+        const existingChat = state.chatRooms.find((c) => c.concernId === item.id);
+        const hours = item.revealHours || 48;
+
+        return `
+          <article class="bg-white rounded-2xl p-4 shadow-2xs border border-stone-200/80 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <div class="w-7 h-7 rounded-full ${isMine ? 'bg-brand-100 text-brand-700' : 'bg-stone-100 text-stone-600'} flex items-center justify-center text-xs font-extrabold shrink-0">
+                  ${item.anonAlias.slice(-2)}
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-bold text-stone-800 truncate">${escapeHtml(item.anonAlias)}</span>
+                    ${isMine ? '<span class="px-1.5 py-0.5 rounded bg-brand-50 text-brand-600 text-[10px] font-bold shrink-0">내가 쓴 글</span>' : ''}
+                  </div>
+                  <span class="text-[11px] text-stone-400">${formatTimeAgo(item.createdAtMs)}</span>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${item.allowReveal
+                  ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">${hours}h 후 공개 가능</span>`
+                  : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-100 text-stone-500 text-[10px] font-semibold">완전 익명 유지</span>'
+                }
+                ${isMine
+                  ? `<button type="button" onclick="openDeleteConcernConfirm('${item.id}')" title="내 고민 삭제"
+                      class="p-1.5 rounded-lg hover:bg-rose-50 text-stone-400 hover:text-rose-600 transition">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>`
+                  : ''
+                }
+              </div>
+            </div>
+
+            <p class="text-[13.5px] text-stone-800 leading-relaxed whitespace-pre-line break-words">${escapeHtml(item.content)}</p>
+
+            <div class="pt-2 border-t border-stone-100 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <button onclick="toggleReaction('${item.id}', 'heart')"
+                  class="px-2.5 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1 transition ${hasHeart ? 'bg-rose-50 border-rose-200 text-rose-600' : 'bg-stone-50 border-stone-200/70 text-stone-600 hover:bg-stone-100'}">
+                  <span>❤️</span><span>${heartArr.length}</span>
+                </button>
+                <button onclick="toggleReaction('${item.id}', 'hug')"
+                  class="px-2.5 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1 transition ${hasHug ? 'bg-amber-50 border-amber-200 text-amber-700' : 'bg-stone-50 border-stone-200/70 text-stone-600 hover:bg-stone-100'}">
+                  <span>🫂</span><span>${hugArr.length}</span>
+                </button>
+                <button onclick="toggleReaction('${item.id}', 'clap')"
+                  class="px-2.5 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1 transition ${hasClap ? 'bg-indigo-50 border-indigo-200 text-indigo-600' : 'bg-stone-50 border-stone-200/70 text-stone-600 hover:bg-stone-100'}">
+                  <span>👏</span><span>${clapArr.length}</span>
+                </button>
+              </div>
+
+              ${isMine
+                ? `<button onclick="openChatListModal()" class="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-600 text-xs font-bold transition">대화함 확인</button>`
+                : `<button onclick="startPrivateChat('${item.id}')"
+                    class="px-3.5 py-1.5 rounded-xl ${existingChat ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-brand-600 hover:bg-brand-700'} text-white text-xs font-bold shadow-2xs transition flex items-center gap-1">
+                    <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+                    <span>${existingChat ? '대화 이어하기' : '1:1 비밀 대화'}</span>
+                  </button>`
+              }
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    // 공감 이모지 토글
+    async function toggleReaction(concernId, type) {
+      const target = state.concerns.find((c) => c.id === concernId);
+      if (!target) return;
+
+      const reactions = {
+        heart: Array.isArray(target.reactions?.heart) ? [...target.reactions.heart] : [],
+        hug: Array.isArray(target.reactions?.hug) ? [...target.reactions.hug] : [],
+        clap: Array.isArray(target.reactions?.clap) ? [...target.reactions.clap] : []
+      };
+
+      const idx = reactions[type].indexOf(state.memberId);
+      if (idx >= 0) {
+        reactions[type].splice(idx, 1);
+      } else {
+        reactions[type].push(state.memberId);
+      }
+
+      try {
+        await updateDoc(getPublicDoc('secret_concerns', concernId), { reactions });
+      } catch (err) {
+        console.error('Reaction error:', err);
+      }
+    }
+
+    // [탭 3] 참여 인원 렌더링
+    function renderMembers() {
+      const grid = document.getElementById('members-grid');
+      document.getElementById('member-total-count').textContent = `${state.members.length}명 참여 중`;
+
+      grid.innerHTML = state.members.map((m) => {
+        const isMe = m.memberId === state.memberId;
+        return `
+          <div class="p-3 rounded-xl border ${isMe ? 'bg-brand-50/80 border-brand-300' : 'bg-stone-50 border-stone-200/80'} flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+              <span class="text-xs font-bold text-stone-800 truncate">${escapeHtml(m.nickname)}</span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              ${m.isCreator ? '<span class="px-1.5 py-0.5 rounded bg-stone-900 text-white text-[10px] font-bold">방장</span>' : ''}
+              ${isMe ? '<span class="px-1.5 py-0.5 rounded bg-brand-600 text-white text-[10px] font-bold">나</span>' : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 채팅방 슬롯 분류 헬퍼 (상대방이 나간 방은 활성 슬롯 3개에서 제외)
+    function getCategorizedChats() {
+      const myMid = state.memberId;
+      const incoming = []; // 내 고민에 신청 온 대화
+      const outgoing = []; // 내가 신청한 대화
+
+      state.chatRooms.forEach((c) => {
+        const leftBy = c.leftBy || {};
+        const partnerLeft = Object.keys(leftBy).some((k) => k !== myMid && leftBy[k]);
+        const item = { ...c, partnerLeft };
+
+        if (c.authorMemberId === myMid) {
+          incoming.push(item);
+        } else {
+          outgoing.push(item);
+        }
+      });
+
+      const activeIncomingCount = incoming.filter((c) => !c.partnerLeft).length;
+      const activeOutgoingCount = outgoing.filter((c) => !c.partnerLeft).length;
+
+      return {
+        incoming,
+        outgoing,
+        activeIncomingCount,
+        activeOutgoingCount,
+        totalActiveCount: activeIncomingCount + activeOutgoingCount
+      };
+    }
+
+    // 1:1 비밀 채팅방 개수 및 미읽음 뱃지 UI 업데이트
+    function updateChatCountUI() {
+      const { totalActiveCount } = getCategorizedChats();
+      const maxTotal = MAX_INCOMING_CHATS + MAX_OUTGOING_CHATS;
+
+      document.getElementById('header-chat-count').textContent = `${totalActiveCount}/${maxTotal}`;
+      document.getElementById('feed-chat-count').textContent = `${totalActiveCount}/${maxTotal}`;
+      document.getElementById('modal-chat-count').textContent = `${totalActiveCount} / ${maxTotal}`;
+
+      const badge = document.getElementById('chat-badge');
+      const unreadSize = state.unreadChatIds.size;
+      if (unreadSize > 0) {
+        badge.textContent = unreadSize > 9 ? '9+' : String(unreadSize);
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    // 1:1 비밀 대화 시작 (발신 최대 3개 / 수신 작성자 최대 3개 제한 적용)
+    async function startPrivateChat(concernId) {
+      const concern = state.concerns.find((c) => c.id === concernId);
+      if (!concern) return;
+
+      // 이미 참여 중인 방이면 바로 열기
+      const existing = state.chatRooms.find((c) => c.concernId === concernId);
+      if (existing) {
+        openChatRoom(existing.id);
+        return;
+      }
+
+      // 1. 내가 신청한(발신) 활성 대화방이 이미 3개인지 확인
+      const { activeOutgoingCount } = getCategorizedChats();
+      if (activeOutgoingCount >= MAX_OUTGOING_CHATS) {
+        showToast(`내가 신청한 1:1 대화는 최대 ${MAX_OUTGOING_CHATS}개까지만 동시에 진행할 수 있습니다.`, 'error');
+        openChatListModal();
+        return;
+      }
+
+      // 2. 고민 작성자의 수신 활성 대화방이 이미 3개인지 확인
+      const authorActiveIncoming = state.allSessionChats.filter((c) => {
+        if (c.authorMemberId !== concern.authorMemberId) return false;
+        const leftBy = c.leftBy || {};
+        return Object.keys(leftBy).length === 0;
+      });
+      if (authorActiveIncoming.length >= MAX_INCOMING_CHATS) {
+        showToast('이 고민은 현재 상담 정원(3명)이 모두 차서 새로운 대화를 열 수 없습니다.', 'error');
+        return;
+      }
+
+      const deterministicId = `${state.sessionId}_${concernId}_${state.memberId}`;
+      const revealHours = concern.revealHours || 48;
+      const durationMs = revealHours * 60 * 60 * 1000;
+
+      try {
+        await setDoc(getPublicDoc('secret_chats', deterministicId), {
+          sessionId: state.sessionId,
+          roomCode: state.roomCode,
+          concernId: concern.id,
+          concernPreview: concern.content,
+          isConcernDeleted: false,
+          allowReveal: concern.allowReveal,
+          revealHours,
+          participants: [concern.authorMemberId, state.memberId],
+          authorMemberId: concern.authorMemberId,
+          authorRealName: concern.authorRealName,
+          authorAlias: concern.anonAlias,
+          initiatorMemberId: state.memberId,
+          initiatorRealName: state.myNickname,
+          initiatorAlias: '익명의 상담자',
+          createdAtMs: Date.now(),
+          lastMessageAtMs: Date.now(),
+          messageCount: 0,
+          expiresAtMs: Date.now() + durationMs,
+          votes: {},
+          leftBy: {}
+        }, { merge: true });
+
+        openChatRoom(deterministicId);
+        showToast(`1:1 비밀 대화방이 열렸습니다. ${revealHours}시간 동안 대화를 나눌 수 있습니다.`, 'success');
+      } catch (err) {
+        console.error('Start chat error:', err);
+        showToast('채팅방 생성 중 오류가 발생했습니다.', 'error');
+      }
+    }
+
+    // 내 1:1 비밀 채팅함 모달 열기/닫기
+    function openChatListModal() {
+      renderChatRoomsList();
+      document.getElementById('chat-list-modal').classList.remove('hidden');
+    }
+
+    function closeChatListModal() {
+      document.getElementById('chat-list-modal').classList.add('hidden');
+    }
+
+    function renderChatRoomsList() {
+      const container = document.getElementById('chat-rooms-list');
+      const { incoming, outgoing, activeIncomingCount, activeOutgoingCount } = getCategorizedChats();
+
+      if (incoming.length === 0 && outgoing.length === 0) {
+        container.innerHTML = `
+          <div class="py-10 text-center">
+            <p class="text-sm font-bold text-stone-600">진행 중인 1:1 비밀 대화가 없습니다</p>
+            <p class="text-xs text-stone-400 mt-1">고민 피드에서 [1:1 비밀 대화] 버튼을 눌러 대화를 시작해 보세요.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const renderRoomCard = (room) => {
+        const partnerInfo = getPartnerDisplayInfo(room);
+        const remainingMs = Math.max(0, (room.expiresAtMs || 0) - Date.now());
+        const isExpired = remainingMs === 0;
+        const hours = room.revealHours || 48;
+        const isUnread = state.unreadChatIds.has(room.id);
+
+        return `
+          <button onclick="openChatRoom('${room.id}')"
+            class="w-full text-left p-3.5 rounded-2xl ${room.partnerLeft ? 'bg-stone-100/80 border-stone-200/70' : 'bg-stone-50 hover:bg-brand-50/60 border-stone-200/80'} border transition flex items-center justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${isUnread ? '<span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span>' : ''}
+                <span class="text-xs font-extrabold text-stone-900 truncate">${escapeHtml(partnerInfo.name)}</span>
+                ${room.partnerLeft
+                  ? '<span class="px-1.5 py-0.5 rounded bg-stone-200 text-stone-600 text-[10px] font-bold">상대방 퇴장 · 슬롯 제외</span>'
+                  : partnerInfo.isRevealed
+                    ? '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold">정체 공개됨</span>'
+                    : `<span class="px-1.5 py-0.5 rounded ${isExpired ? 'bg-amber-100 text-amber-800' : 'bg-brand-100 text-brand-700'} text-[10px] font-bold">${isExpired ? `${hours}h 종료 · 선택 대기` : formatRemainingShort(remainingMs)}</span>`
+                }
+              </div>
+              <p class="text-xs text-stone-500 truncate mt-1">${escapeHtml(room.concernPreview || '')}</p>
+            </div>
+            <i data-lucide="chevron-right" class="w-4 h-4 text-stone-400 shrink-0"></i>
+          </button>
+        `;
+      };
+
+      container.innerHTML = `
+        <div class="space-y-2">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs font-extrabold text-stone-700">내 고민에 도착한 상담</span>
+            <span class="text-[11px] font-bold text-brand-600">${activeIncomingCount} / ${MAX_INCOMING_CHATS}개 사용 중</span>
+          </div>
+          ${incoming.length > 0
+            ? incoming.map(renderRoomCard).join('')
+            : '<p class="text-xs text-stone-400 bg-stone-50 rounded-xl p-3 text-center">아직 내 고민에 신청된 대화가 없습니다.</p>'
+          }
+        </div>
+
+        <div class="space-y-2 pt-2 border-t border-stone-100">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs font-extrabold text-stone-700">내가 신청한 1:1 대화</span>
+            <span class="text-[11px] font-bold text-indigo-600">${activeOutgoingCount} / ${MAX_OUTGOING_CHATS}개 사용 중</span>
+          </div>
+          ${outgoing.length > 0
+            ? outgoing.map(renderRoomCard).join('')
+            : '<p class="text-xs text-stone-400 bg-stone-50 rounded-xl p-3 text-center">내가 신청한 1:1 대화가 없습니다.</p>'
+          }
+        </div>
+      `;
+
+      lucide.createIcons();
+    }
+
+    // 상대방 표시 이름 및 상호 동의 공개 여부 판별
+    function getPartnerDisplayInfo(room) {
+      const amIAuthor = room.authorMemberId === state.memberId;
+      const partnerMemberId = amIAuthor ? room.initiatorMemberId : room.authorMemberId;
+      const votes = room.votes || {};
+
+      const myVote = votes[state.memberId];
+      const partnerVote = votes[partnerMemberId];
+      const isRevealed = room.allowReveal && myVote === true && partnerVote === true;
+
+      if (isRevealed) {
+        return {
+          name: amIAuthor ? room.initiatorRealName : room.authorRealName,
+          isRevealed: true
+        };
+      }
+
+      return {
+        name: amIAuthor ? (room.initiatorAlias || '익명의 상담자') : (room.authorAlias || '익명의 멤버'),
+        isRevealed: false
+      };
+    }
+
+    // 1:1 비밀 채팅방 진입
+    function openChatRoom(chatId) {
+      closeChatListModal();
+      state.activeChatId = chatId;
+      state.unreadChatIds.delete(chatId);
+      updateChatCountUI();
+
+      const room = state.chatRooms.find((c) => c.id === chatId);
+      if (!room) return;
+
+      document.getElementById('chat-concern-preview').textContent = room.concernPreview || '';
+      const deletedBadge = document.getElementById('chat-deleted-concern-badge');
+      if (room.isConcernDeleted) {
+        deletedBadge.classList.remove('hidden');
+      } else {
+        deletedBadge.classList.add('hidden');
+      }
+
+      document.getElementById('chat-room-view').classList.remove('hidden');
+
+      renderActiveChatHeaderAndReveal(room);
+
+      if (state.timerInterval) clearInterval(state.timerInterval);
+      state.timerInterval = setInterval(() => {
+        const latest = state.chatRooms.find((c) => c.id === state.activeChatId);
+        if (latest) updateChatTimerDisplay(latest);
+      }, 1000);
+
+      // 메시지 실시간 구독
+      if (state.unsubMessages) state.unsubMessages();
+      const msgQuery = query(getPublicCol('secret_messages'), where('chatId', '==', chatId));
+      state.unsubMessages = onSnapshot(msgQuery, (snapshot) => {
+        const msgs = [];
+        snapshot.forEach((d) => msgs.push({ id: d.id, ...d.data() }));
+        msgs.sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
+        state.activeMessages = msgs;
+        renderChatMessages();
+      });
+    }
+
+    function closeChatRoom() {
+      state.activeChatId = null;
+      if (state.unsubMessages) {
+        state.unsubMessages();
+        state.unsubMessages = null;
+      }
+      if (state.timerInterval) {
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+      }
+      document.getElementById('chat-room-view').classList.add('hidden');
+    }
+
+    // 채팅방 나가기 모달 및 실행
+    function openLeaveChatConfirm() {
+      if (!state.activeChatId) return;
+      document.getElementById('leave-chat-modal').classList.remove('hidden');
+    }
+
+    function closeLeaveChatConfirm() {
+      document.getElementById('leave-chat-modal').classList.add('hidden');
+    }
+
+    async function confirmLeaveChat() {
+      const chatId = state.activeChatId;
+      if (!chatId || !db) return;
+
+      try {
+        await updateDoc(getPublicDoc('secret_chats', chatId), {
+          [`leftBy.${state.memberId}`]: true
+        });
+        closeLeaveChatConfirm();
+        closeChatRoom();
+        showToast('채팅방에서 나왔습니다. 새로운 대화를 시작할 수 있습니다.', 'info');
+      } catch (err) {
+        console.error('Leave chat error:', err);
+        showToast('채팅방 나가기 처리 중 오류가 발생했습니다.', 'error');
+      }
+    }
+
+    // 채팅방 상단, 상대방 퇴장 UI, 정체 공개 투표 카드 렌더링
+    function renderActiveChatHeaderAndReveal(room) {
+      const partnerInfo = getPartnerDisplayInfo(room);
+      document.getElementById('chat-partner-name').textContent = partnerInfo.name;
+
+      const revealedBadge = document.getElementById('chat-revealed-badge');
+      if (partnerInfo.isRevealed) {
+        revealedBadge.classList.remove('hidden');
+      } else {
+        revealedBadge.classList.add('hidden');
+      }
+
+      const deletedBadge = document.getElementById('chat-deleted-concern-badge');
+      if (room.isConcernDeleted) {
+        deletedBadge.classList.remove('hidden');
+      } else {
+        deletedBadge.classList.add('hidden');
+      }
+
+      // 상대방 퇴장 여부 확인
+      const leftBy = room.leftBy || {};
+      const partnerLeft = Object.keys(leftBy).some((k) => k !== state.memberId && leftBy[k]);
+      const leftBanner = document.getElementById('partner-left-banner');
+      const inputForm = document.getElementById('chat-input-form');
+
+      if (partnerLeft) {
+        leftBanner.classList.remove('hidden');
+        inputForm.classList.add('hidden');
+      } else {
+        leftBanner.classList.add('hidden');
+        inputForm.classList.remove('hidden');
+      }
+
+      updateChatTimerDisplay(room, partnerLeft);
+    }
+
+    function updateChatTimerDisplay(room, partnerLeft = false) {
+      const remainingMs = Math.max(0, (room.expiresAtMs || 0) - Date.now());
+      const timerEl = document.getElementById('chat-timer-text');
+      const revealCard = document.getElementById('reveal-decision-card');
+      const hours = room.revealHours || 48;
+
+      if (partnerLeft) {
+        timerEl.textContent = '상대방 퇴장 · 대화 종료';
+        revealCard.classList.add('hidden');
+        return;
+      }
+
+      if (remainingMs > 0) {
+        timerEl.textContent = `${formatDurationHMS(remainingMs)} 남음`;
+        revealCard.classList.add('hidden');
+        return;
+      }
+
+      timerEl.textContent = `${hours}시간 상담 완료`;
+
+      if (!room.allowReveal) {
+        revealCard.classList.add('hidden');
+        return;
+      }
+
+      revealCard.classList.remove('hidden');
+      document.getElementById('reveal-card-title').textContent = `${hours}시간의 비밀 상담이 종료되었습니다!`;
+
+      const amIAuthor = room.authorMemberId === state.memberId;
+      const partnerMemberId = amIAuthor ? room.initiatorMemberId : room.authorMemberId;
+      const votes = room.votes || {};
+      const myVote = votes[state.memberId];
+      const partnerVote = votes[partnerMemberId];
+
+      const actionBtns = document.getElementById('reveal-action-buttons');
+      const statusBox = document.getElementById('reveal-status-box');
+      const statusText = document.getElementById('reveal-status-text');
+      const descEl = document.getElementById('reveal-card-desc');
+
+      if (myVote === undefined) {
+        actionBtns.classList.remove('hidden');
+        statusBox.classList.add('hidden');
+        descEl.innerHTML = '서로의 본방 닉네임을 공개할까요? <strong>양측 모두 [공개 동의]</strong>를 눌러야만 정체가 공개됩니다.';
+      } else {
+        actionBtns.classList.add('hidden');
+        statusBox.classList.remove('hidden');
+
+        if (myVote === true && partnerVote === true) {
+          const realPartnerName = amIAuthor ? room.initiatorRealName : room.authorRealName;
+          descEl.innerHTML = '양측 모두 동의하여 서로의 본방 닉네임이 공개되었습니다!';
+          statusText.textContent = `상대방의 본방 닉네임은 [${realPartnerName}] 님입니다!`;
+        } else if (myVote === false || partnerVote === false) {
+          descEl.innerHTML = '상호 동의가 이루어지지 않아 익명 상태가 안전하게 유지됩니다.';
+          statusText.textContent = '비공개 유지로 확정되었습니다.';
+        } else {
+          descEl.innerHTML = '내 선택이 반영되었습니다. 상대방의 응답을 기다리고 있습니다.';
+          statusText.textContent = '공개 동의 완료 · 상대방 응답 대기 중...';
+        }
+      }
+    }
+
+    // 정체 공개 동의 / 비공개 유지 투표
+    async function handleRevealChoice(agree) {
+      if (!state.activeChatId) return;
+      try {
+        await updateDoc(getPublicDoc('secret_chats', state.activeChatId), {
+          [`votes.${state.memberId}`]: agree
+        });
+        showToast(agree ? '닉네임 공개에 동의했습니다.' : '비공개 유지를 선택했습니다.', 'success');
+      } catch (err) {
+        console.error('Reveal vote error:', err);
+      }
+    }
+
+    // 채팅 메시지 렌더링
+    function renderChatMessages() {
+      const container = document.getElementById('chat-messages');
+      const activeRoom = state.chatRooms.find((c) => c.id === state.activeChatId);
+      const hours = activeRoom?.revealHours || 48;
+
+      if (state.activeMessages.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-8">
+            <span class="inline-block px-3 py-1 rounded-full bg-stone-200/70 text-stone-500 text-[11px]">
+              서로의 정체는 ${hours}시간 동안 철저히 비밀로 유지됩니다.
+            </span>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = state.activeMessages.map((m) => {
+        const isMine = m.senderMemberId === state.memberId;
+        return `
+          <div class="flex flex-col ${isMine ? 'items-end' : 'items-start'}">
+            <div class="max-w-[78%] px-3.5 py-2.5 rounded-2xl text-xs leading-relaxed break-words ${
+              isMine
+                ? 'bg-brand-600 text-white rounded-br-xs shadow-2xs'
+                : 'bg-white text-stone-800 border border-stone-200/80 rounded-bl-xs'
+            }">
+              ${escapeHtml(m.text)}
+            </div>
+            <span class="text-[10px] text-stone-400 mt-1 px-1">${formatTimeAgo(m.createdAtMs)}</span>
+          </div>
+        `;
+      }).join('');
+
+      container.scrollTop = container.scrollHeight;
+    }
+
+    // 채팅 메시지 전송 (상대방 실시간 알림 트리거 포함)
+    async function sendChatMessage(e) {
+      e.preventDefault();
+      if (!state.activeChatId) return;
+
+      const input = document.getElementById('chat-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const activeRoom = state.chatRooms.find((c) => c.id === state.activeChatId);
+      const nextMsgCount = (activeRoom?.messageCount || 0) + 1;
+
+      input.value = '';
+      try {
+        await addDoc(getPublicCol('secret_messages'), {
+          chatId: state.activeChatId,
+          sessionId: state.sessionId,
+          senderMemberId: state.memberId,
+          senderUid: currentUser.uid,
+          text,
+          createdAtMs: Date.now()
+        });
+
+        await updateDoc(getPublicDoc('secret_chats', state.activeChatId), {
+          messageCount: nextMsgCount,
+          lastSenderMemberId: state.memberId,
+          lastMessageAtMs: Date.now()
+        });
+      } catch (err) {
+        console.error('Send message error:', err);
+        showToast('메시지 전송에 실패했습니다.', 'error');
+      }
+    }
+
+    // 시간 포맷 헬퍼
+    function formatDurationHMS(ms) {
+      const totalSec = Math.floor(ms / 1000);
+      const h = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+      const s = String(totalSec % 60).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+
+    function formatRemainingShort(ms) {
+      const hours = Math.ceil(ms / (1000 * 60 * 60));
+      return `${hours}시간 남음`;
+    }
+
+    // HTML 이스케이프
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // 글로벌 토스트 알림
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+
+      const styleMap = {
+        success: 'bg-stone-900 text-white border-stone-700',
+        error: 'bg-rose-600 text-white border-rose-500',
+        info: 'bg-stone-800 text-white border-stone-700'
+      };
+
+      toast.className = `px-4 py-3 rounded-2xl border shadow-lg text-xs font-semibold leading-snug animate-fade-up ${styleMap[type] || styleMap.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 3000);
+    }
+
+    // 전역 핸들러 바인딩
+    window.switchGateMode = switchGateMode;
+    window.onRoomCodeInput = onRoomCodeInput;
+    window.handleCreateRoom = handleCreateRoom;
+    window.handleJoinEnter = handleJoinEnter;
+    window.copyRoomCode = copyRoomCode;
+    window.copyInviteMessage = copyInviteMessage;
+    window.leaveCurrentSession = leaveCurrentSession;
+    window.openCloseRoomConfirm = openCloseRoomConfirm;
+    window.closeCloseRoomConfirm = closeCloseRoomConfirm;
+    window.confirmCloseRoom = confirmCloseRoom;
+    window.switchTab = switchTab;
+    window.updateCharCount = updateCharCount;
+    window.selectRevealHours = selectRevealHours;
+    window.toggleDurationSelector = toggleDurationSelector;
+    window.submitConcern = submitConcern;
+    window.openDeleteConcernConfirm = openDeleteConcernConfirm;
+    window.closeDeleteConcernConfirm = closeDeleteConcernConfirm;
+    window.confirmDeleteConcern = confirmDeleteConcern;
+    window.toggleReaction = toggleReaction;
+    window.startPrivateChat = startPrivateChat;
+    window.openChatListModal = openChatListModal;
+    window.closeChatListModal = closeChatListModal;
+    window.openChatRoom = openChatRoom;
+    window.closeChatRoom = closeChatRoom;
+    window.openLeaveChatConfirm = openLeaveChatConfirm;
+    window.closeLeaveChatConfirm = closeLeaveChatConfirm;
+    window.confirmLeaveChat = confirmLeaveChat;
+    window.handleRevealChoice = handleRevealChoice;
+    window.sendChatMessage = sendChatMessage;
+
+    lucide.createIcons();
+  </script>
+</body>
+</html>
