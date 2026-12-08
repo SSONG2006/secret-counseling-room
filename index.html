@@ -693,6 +693,7 @@
         }
 
         await tryAutoRestoreSession();
+        await applyInviteCodeFromUrl();
       } catch (err) {
         console.error('Auth error:', err);
         const code = err?.code || '';
@@ -753,6 +754,24 @@
         );
       } catch (err) {
         console.error('Auto restore session error:', err);
+      }
+    }
+
+    // URL 파라미터(?code=XXXXXX)로 접속 시 보안코드 자동 입력 및 방 조회
+    async function applyInviteCodeFromUrl() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const urlCode = (params.get('code') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (urlCode.length === 6) {
+          switchGateMode('join');
+          const codeInput = document.getElementById('room-code');
+          if (codeInput && !codeInput.value) {
+            codeInput.value = urlCode;
+            await onRoomCodeInput();
+          }
+        }
+      } catch (err) {
+        console.error('Apply URL invite code error:', err);
       }
     }
 
@@ -1142,9 +1161,11 @@
     // 단톡방 공유용 초대장 일괄 복사
     function copyInviteMessage() {
       if (!state.roomCode) return;
-      const shareUrl = window.location.href.split('#')[0];
-      const inviteText = `[${state.roomName}] 비밀 고민 상담소가 열렸습니다!\n• 접속 링크: ${shareUrl}\n• 6자리 보안코드: ${state.roomCode}\n* 본방 닉네임과 나만의 4자리 PIN을 입력해 입장해 주세요.`;
-      copyTextToClipboard(inviteText, '단톡방 초대장이 복사되었습니다. 바로 붙여넣기 해보세요!');
+      const urlObj = new URL(window.location.href.split('#')[0]);
+      urlObj.searchParams.set('code', state.roomCode);
+      const shareUrl = urlObj.toString();
+      const inviteText = `[${state.roomName}] 비밀 고민 상담소가 열렸습니다!\n• 원클릭 입장 링크: ${shareUrl}\n• 6자리 보안코드: ${state.roomCode}\n* 링크로 들어가면 보안코드가 자동 입력됩니다. 본방 닉네임과 나만의 4자리 PIN을 입력해 입장해 주세요.`;
+      copyTextToClipboard(inviteText, '보안코드가 포함된 단톡방 초대장이 복사되었습니다!');
     }
 
     // 방장 전용 상담소 종료 모달
