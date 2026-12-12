@@ -556,7 +556,18 @@
       onSnapshot, query, where, writeBatch
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+    // 사용자 Firebase 프로젝트 설정값 적용 (외부/깃허브 배포 호환)
+    const defaultFirebaseConfig = {
+      apiKey: "AIzaSyDur6AfvF_yx8kA53q653mA_7E8nxGdvWA",
+      authDomain: "second-step-b8952.firebaseapp.com",
+      projectId: "second-step-b8952",
+      storageBucket: "second-step-b8952.firebasestorage.app",
+      messagingSenderId: "423466415250",
+      appId: "1:423466415250:web:0cbf7241c4cfaa3ba9a24b"
+    };
+    const firebaseConfig = typeof __firebase_config !== 'undefined'
+      ? JSON.parse(__firebase_config)
+      : defaultFirebaseConfig;
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'group-secret-counseling-v2';
 
     const app = initializeApp(firebaseConfig);
