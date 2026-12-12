@@ -474,7 +474,7 @@
         <div>
           <h3 class="text-base font-extrabold text-stone-900">블라인드 공간을 종료할까요?</h3>
           <p class="text-xs text-stone-500 mt-1.5 leading-relaxed">
-            종료 즉시 이 방의 모든 글, 1:1 대화, 메시지, 참여자 기록이 <strong>영구 삭제</strong>되며, 보안코드(<span id="modal-close-code" class="font-mono font-bold text-stone-800">------</span>)는 반납됩니다.
+            종료 즉시 이 방의 모든 글, 1:1 대화, 메시지, 참여자 기록이 <strong>영구 삭제</strong>됩니다.
           </p>
         </div>
         <div class="grid grid-cols-2 gap-2 pt-1">
@@ -565,10 +565,24 @@
       messagingSenderId: "423466415250",
       appId: "1:423466415250:web:0cbf7241c4cfaa3ba9a24b"
     };
-    const firebaseConfig = typeof __firebase_config !== 'undefined'
-      ? JSON.parse(__firebase_config)
+
+    const injectedConfig = typeof globalThis.__firebase_config !== 'undefined'
+      ? globalThis.__firebase_config
+      : (typeof __firebase_config !== 'undefined' ? __firebase_config : undefined);
+
+    const firebaseConfig = injectedConfig
+      ? (typeof injectedConfig === 'string' ? JSON.parse(injectedConfig) : injectedConfig)
       : defaultFirebaseConfig;
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'group-secret-counseling-v2';
+
+    const injectedAppId = typeof globalThis.__app_id !== 'undefined'
+      ? globalThis.__app_id
+      : (typeof __app_id !== 'undefined' ? __app_id : undefined);
+
+    const appId = injectedAppId || 'group-secret-counseling-v2';
+
+    const injectedAuthToken = typeof globalThis.__initial_auth_token !== 'undefined'
+      ? globalThis.__initial_auth_token
+      : (typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : undefined);
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -617,8 +631,8 @@
 
     async function initAuth() {
       try {
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
+        if (injectedAuthToken) {
+          await signInWithCustomToken(auth, injectedAuthToken);
         } else {
           await signInAnonymously(auth);
         }
@@ -1001,7 +1015,10 @@
         creatorBadge.classList.remove('hidden');
         creatorBox.classList.remove('hidden');
         document.getElementById('creator-box-code').textContent = roomCode;
-        document.getElementById('modal-close-code').textContent = roomCode;
+        const modalCloseCodeEl = document.getElementById('modal-close-code');
+        if (modalCloseCodeEl) {
+          modalCloseCodeEl.textContent = roomCode;
+        }
       } else {
         creatorBadge.classList.add('hidden');
         creatorBox.classList.add('hidden');
@@ -1079,7 +1096,6 @@
     function handleSessionClosedCleanup() {
       cleanupSubscriptions();
       clearLocalSession();
-      const closedCode = state.roomCode;
       resetStateFields();
 
       closeChatRoom();
@@ -1094,16 +1110,10 @@
       document.getElementById('join-pin').value = '';
       switchGateMode('join');
 
-      showToast(`방장이 공간을 종료해 모든 기록이 영구 삭제되었습니다. 코드 [${closedCode}]는 재사용 가능합니다.`, 'info');
+      showToast('방장이 공간을 종료해 모든 기록이 영구 삭제되었습니다.', 'info');
     }
 
     function leaveRoomTemporarily() {
-      cleanupSubscriptions();
-      clearLocalSession();
-      resetStateFields();
-
-      closeChatRoom();
-      closeChatListModal();
       document.getElementById('main-screen').classList.add('hidden');
       document.getElementById('gate-screen').classList.remove('hidden');
       switchGateMode('join');
