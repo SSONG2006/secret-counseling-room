@@ -594,6 +594,7 @@
     const ROOM_EXPIRY_DURATION_MS = 168 * 60 * 60 * 1000;
 
     let currentUser = null;
+    let isClosingRoom = false;
     const state = {
       gateMode: 'join',
       roomCode: '',
@@ -1100,13 +1101,17 @@
 
     // 방 종료 및 데이터 완전 파기
     async function confirmCloseRoom() {
-      if (!state.isCreator || !state.roomCode || !state.sessionId) return;
+      if (!state.isCreator || !state.roomCode || !state.sessionId || isClosingRoom) return;
+      isClosingRoom = true;
       const btn = document.getElementById('btn-confirm-close-room');
       btn.disabled = true;
 
       try {
         const targetCode = state.roomCode;
         const targetSessionId = state.sessionId;
+
+        cleanupSubscriptions();
+        clearLocalSession();
 
         await updateDoc(getPublicDoc('secret_rooms', targetCode), {
           isActive: false,
@@ -1128,17 +1133,18 @@
         }
 
         await deleteDoc(getPublicDoc('secret_rooms', targetCode));
-        handleSessionClosedCleanup();
+        handleSessionClosedCleanup('방장이 공간을 종료해 모든 기록이 영구 삭제되었습니다.');
       } catch (err) {
         console.error('Close and purge room error:', err);
         showToast('공간 종료 처리 중 오류가 발생했습니다.', 'error');
       } finally {
+        isClosingRoom = false;
         btn.disabled = false;
       }
     }
 
     // 방 종료 감지 시 모든 클라이언트 초기화
-    function handleSessionClosedCleanup() {
+    function handleSessionClosedCleanup(toastMsg = '방장이 공간을 종료해 모든 기록이 영구 삭제되었습니다.') {
       cleanupSubscriptions();
       clearLocalSession();
       resetStateFields();
@@ -1155,7 +1161,7 @@
       document.getElementById('join-pin').value = '';
       switchGateMode('join');
 
-      showToast('방장이 공간을 종료해 모든 기록이 영구 삭제되었습니다.', 'info');
+      showToast(toastMsg, 'info');
     }
 
     function leaveRoomTemporarily() {
@@ -1205,7 +1211,7 @@
       cleanupSubscriptions();
 
       const unsubRoom = onSnapshot(getPublicDoc('secret_rooms', state.roomCode), (snap) => {
-        if (!state.sessionId) return;
+        if (!state.sessionId || isClosingRoom) return;
         if (!snap.exists()) {
           handleSessionClosedCleanup();
           return;
@@ -2091,6 +2097,10 @@
 
     function showToast(message, type = 'info') {
       const container = document.getElementById('toast-container');
+      const existing = Array.from(container.children).find((el) => el.textContent === message);
+      if (existing) {
+        existing.remove();
+      }
       const toast = document.createElement('div');
       const bgClass = type === 'error'
         ? 'bg-rose-600 text-white'
