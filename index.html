@@ -109,7 +109,7 @@
             </div>
             <div class="col-span-2">
               <label class="block text-xs font-bold text-stone-700 mb-1.5">개인 PIN 4자리</label>
-              <input id="join-pin" type="password" inputmode="numeric" maxlength="4" placeholder="숫자 4자리"
+              <input id="join-pin" type="password" inputmode="numeric" maxlength="4" placeholder="숫자 4자리" autocomplete="off"
                 oninput="this.value = this.value.replace(/[^0-9]/g, '')"
                 class="w-full px-3.5 py-3 rounded-xl bg-stone-50 border border-stone-200 text-sm font-mono font-bold tracking-widest text-center focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition" />
             </div>
@@ -146,7 +146,7 @@
             </div>
             <div class="col-span-2">
               <label class="block text-xs font-bold text-stone-700 mb-1.5">방장 PIN 4자리</label>
-              <input id="create-pin" type="password" inputmode="numeric" maxlength="4" placeholder="숫자 4자리"
+              <input id="create-pin" type="password" inputmode="numeric" maxlength="4" placeholder="숫자 4자리" autocomplete="off"
                 oninput="this.value = this.value.replace(/[^0-9]/g, '')"
                 class="w-full px-3.5 py-3 rounded-xl bg-stone-50 border border-stone-200 text-sm font-mono font-bold tracking-widest text-center focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition" />
             </div>
