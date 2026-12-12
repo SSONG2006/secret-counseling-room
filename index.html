@@ -129,7 +129,7 @@
         <!-- [모드 B] 방장(대표) 새 방 개설 폼 -->
         <div id="create-form-box" class="hidden mt-4 space-y-3.5 bg-white p-5 rounded-2xl shadow-sm border border-brand-200">
           <div class="p-3 rounded-xl bg-brand-50/80 border border-brand-100 text-[11px] text-brand-900 leading-relaxed">
-            방장이 방 제목·닉네임·PIN으로 개설하면 <strong>중복되지 않는 6자리 보안코드</strong>가 자동 발급되며, 방 종료 시 모든 기록이 영구 삭제됩니다.
+            방 개설 시 6자리 보안코드가 자동 발급되며, 방장이 종료할 때까지 유지됩니다. 단, 방장이 종료하지 않고 방치된 경우 <strong>7일(168시간) 뒤 자동 만료</strong>되며 새 글이나 메시지가 올라올 때마다 <strong>7일씩 연장</strong>됩니다.
           </div>
 
           <div>
@@ -590,6 +590,8 @@
 
     const MAX_INCOMING_CHATS = 3;
     const MAX_OUTGOING_CHATS = 3;
+    // 방장이 종료하지 않고 방치된 방의 기본 만료 기간: 7일(168시간), 새 글·메시지 활동 시 자동 연장
+    const ROOM_EXPIRY_DURATION_MS = 168 * 60 * 60 * 1000;
 
     let currentUser = null;
     const state = {
@@ -686,6 +688,37 @@
       localStorage.removeItem(`gsc_session_${appId}`);
     }
 
+    function isRoomExpired(roomData, nowMs = Date.now()) {
+      if (!roomData) return true;
+      if (roomData.isActive === false) return true;
+      const expiresAtMs = roomData.expiresAtMs || ((roomData.createdAtMs || 0) + ROOM_EXPIRY_DURATION_MS);
+      return expiresAtMs > 0 && nowMs >= expiresAtMs;
+    }
+
+    async function expireRoomByCode(code) {
+      if (!code) return;
+      try {
+        await updateDoc(getPublicDoc('secret_rooms', code), {
+          isActive: false,
+          expiredAtMs: Date.now()
+        });
+      } catch (err) {
+        console.error('Mark room expired error:', err);
+      }
+    }
+
+    async function touchRoomActivity(roomCode = state.roomCode) {
+      if (!roomCode || !currentUser) return;
+      try {
+        await updateDoc(getPublicDoc('secret_rooms', roomCode), {
+          lastActivityAtMs: Date.now(),
+          expiresAtMs: Date.now() + ROOM_EXPIRY_DURATION_MS
+        });
+      } catch (err) {
+        console.error('Touch room activity error:', err);
+      }
+    }
+
     async function restoreSessionIfValid(saved) {
       try {
         const roomSnap = await getDoc(getPublicDoc('secret_rooms', saved.roomCode));
@@ -694,9 +727,12 @@
           return;
         }
         const roomData = roomSnap.data();
-        if (roomData.isActive === false || (saved.sessionId && roomData.sessionId !== saved.sessionId)) {
+        if (isRoomExpired(roomData) || (saved.sessionId && roomData.sessionId !== saved.sessionId)) {
+          if (roomData.isActive !== false && isRoomExpired(roomData)) {
+            await expireRoomByCode(saved.roomCode);
+          }
           clearLocalSession();
-          showToast(`이전에 참여했던 공간([${saved.roomCode}])은 이미 종료되었습니다.`, 'info');
+          showToast(`이전에 참여했던 공간([${saved.roomCode}])은 유효기간(7일)이 지나 만료되었습니다.`, 'info');
           return;
         }
 
@@ -786,9 +822,12 @@
 
       try {
         const roomSnap = await getDoc(getPublicDoc('secret_rooms', code));
-        if (!roomSnap.exists() || roomSnap.data().isActive === false) {
+        if (!roomSnap.exists() || isRoomExpired(roomSnap.data())) {
+          if (roomSnap.exists() && roomSnap.data().isActive !== false && isRoomExpired(roomSnap.data())) {
+            await expireRoomByCode(code);
+          }
           state.checkedRoomData = null;
-          hintEl.textContent = '현재 열려 있지 않거나 종료된 보안코드입니다.';
+          hintEl.textContent = '유효기간(7일)이 만료되었거나 종료된 보안코드입니다.';
           hintEl.className = 'text-[11px] text-rose-500 font-semibold mt-1';
           return;
         }
@@ -860,6 +899,7 @@
         const sessionId = `${newCode}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
         const normalizedNick = normalizeNickname(nickname);
         const memberId = `${sessionId}_${normalizedNick}`;
+        const nowMs = Date.now();
 
         await setDoc(getPublicDoc('secret_rooms', newCode), {
           roomCode: newCode,
@@ -869,7 +909,9 @@
           creatorMemberId: memberId,
           creatorUid: currentUser.uid,
           creatorNickname: nickname,
-          createdAtMs: Date.now()
+          createdAtMs: nowMs,
+          lastActivityAtMs: nowMs,
+          expiresAtMs: nowMs + ROOM_EXPIRY_DURATION_MS
         });
 
         await setDoc(getPublicDoc('secret_members', memberId), {
@@ -930,8 +972,11 @@
 
       try {
         const roomSnap = await getDoc(getPublicDoc('secret_rooms', code));
-        if (!roomSnap.exists() || roomSnap.data().isActive === false) {
-          showToast('존재하지 않거나 방장이 이미 종료한 공간 코드입니다.', 'error');
+        if (!roomSnap.exists() || isRoomExpired(roomSnap.data())) {
+          if (roomSnap.exists() && roomSnap.data().isActive !== false && isRoomExpired(roomSnap.data())) {
+            await expireRoomByCode(code);
+          }
+          showToast('존재하지 않거나 유효기간(7일)이 지나 종료된 공간 코드입니다.', 'error');
           return;
         }
 
@@ -1166,7 +1211,7 @@
           return;
         }
         const data = snap.data();
-        if (data.isActive === false || data.sessionId !== state.sessionId) {
+        if (isRoomExpired(data) || data.sessionId !== state.sessionId) {
           handleSessionClosedCleanup();
         }
       });
@@ -1334,6 +1379,7 @@
 
         textarea.value = '';
         updateCharCount();
+        await touchRoomActivity(state.roomCode);
         showToast('익명 이야기가 등록되었습니다.', 'success');
         switchTab('feed');
       } catch (err) {
@@ -2007,6 +2053,7 @@
           lastMessageAtMs: Date.now(),
           messageCount: (state.activeChatData.messageCount || 0) + 1
         });
+        await touchRoomActivity(state.roomCode);
       } catch (err) {
         console.error('Send message error:', err);
         showToast('메시지 전송에 실패했습니다.', 'error');
